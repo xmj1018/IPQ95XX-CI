@@ -5,7 +5,9 @@
 module("luci.controller.appfilter", package.seeall)
 
 function index()
+    -- hidden=true: 节点保留（首页卡片跳 /admin/services/appfilter 可正常转发到 OAF），
+    -- 但不在「服务」菜单里显示重复项（家长控制只在首页那排卡片上出现）。
     entry({"admin", "services", "appfilter"},
           alias("admin", "services", "oaf", "dashboard"),
-          _("家长控制"), 20).dependent = true
+          _("家长控制"), 20).hidden = true
 end

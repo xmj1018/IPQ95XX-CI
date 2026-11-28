@@ -262,9 +262,10 @@ jobs:
             'module("luci.controller.appfilter", package.seeall)' \
             '' \
             'function index()' \
+            '    -- hidden: 只做首页卡片跳转接应，不在服务菜单显示重复项' \
             '    entry({"admin", "services", "appfilter"},' \
             '          alias("admin", "services", "oaf", "dashboard"),' \
-            '          _("Parental Control"), 20).dependent = true' \
+            '          _("Parental Control"), 20).hidden = true' \
             'end' \
             > "$OAF_DIR/luci-app-oaf/luasrc/controller/appfilter.lua"
           echo "OK      家长控制路径别名 appfilter -> oaf/dashboard（修官网首页卡片 404）"
@@ -306,9 +307,10 @@ jobs:
           #   别名转发到 oaf/dashboard（OAF firstchild 首子节点）。
           APPFILTER="wrt/files/usr/lib/lua/luci/controller/appfilter.lua"
           grep -q 'luci.controller.appfilter' "$APPFILTER" && \
-            grep -q 'alias("admin", "services", "oaf", "dashboard")' "$APPFILTER" || {
-            echo "ERROR: 家长控制别名 appfilter.lua 缺失或内容异常，中止"; exit 1; }
-          echo "OK      家长控制别名就位: appfilter -> oaf/dashboard"
+            grep -q 'alias("admin", "services", "oaf", "dashboard")' "$APPFILTER" && \
+            grep -q '\.hidden = true' "$APPFILTER" || {
+            echo "ERROR: 家长控制别名 appfilter.lua 缺失/未隐藏，中止"; exit 1; }
+          echo "OK      家长控制别名就位: appfilter -> oaf/dashboard（hidden, 服务菜单不重复）"
 
           # ★首页导航：favorites 必须含那排快捷卡片（网络向导/局域网设备/网络测速/
           #   家长控制/应用商店/文件管理），否则首页顶部那排全不显示。
