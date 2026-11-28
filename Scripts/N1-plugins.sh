@@ -18,6 +18,29 @@ grep -q '^src-git diskman ' feeds.conf || echo "src-git diskman https://github.c
 ./scripts/feeds update honk partexp diskman
 ./scripts/feeds install honk luci-app-honk luci-app-partexp luci-app-diskman
 
+echo "=== N1: 晶晨宝盒 luci-app-amlogic（ophub 官方源，U盘/TF卡写 eMMC）==="
+# 官方仓库 ophub/luci-app-amlogic（Flippy 搭档 ophub 本人维护），main=JS 版 PKG_RELEASE:=2。
+# 功能：把 U 盘/TF 卡里的 OpenWrt 一键写入 eMMC（Install OpenWrt），用户明确要求必须有。
+AML_DIR="package/luci-app-amlogic"
+rm -rf "$AML_DIR"
+git clone --depth=1 --single-branch --branch main https://github.com/ophub/luci-app-amlogic.git "$AML_DIR"
+AML_MK="$AML_DIR/luci-app-amlogic/Makefile"
+[ -f "$AML_MK" ] || AML_MK="$AML_DIR/Makefile"
+[ -f "$AML_MK" ] || { echo "ERROR: 晶晨宝盒官方 Makefile 缺失"; exit 1; }
+grep -q '^PKG_NAME:=luci-app-amlogic$' "$AML_MK" || { echo "ERROR: 晶晨宝盒包名异常"; exit 1; }
+grep -q 'ophub/luci-app-amlogic' "$AML_MK" || { echo "ERROR: 晶晨宝盒非 ophub 官方源"; exit 1; }
+echo "晶晨宝盒版本: $(grep '^PKG_VERSION:=' "$AML_MK" | head -1)"
+# 宝盒依赖（LUCI_DEPENDS）：jq/perl/pv/rpcd-mod-ucode 等必须在 feed 就位，
+# 缺任一 make defconfig 会静默丢弃整个宝盒 → U盘写 eMMC 功能失效。
+for dep in jq perl pv rpcd-mod-ucode blkid block-mount curl dosfstools e2fsprogs fdisk losetup lsblk parted uuidgen; do
+  if ls -d package/feeds/*/"$dep" >/dev/null 2>&1; then
+    echo "OK: 晶晨宝盒依赖 $dep 就位"
+  else
+    echo "ERROR: 晶晨宝盒依赖 $dep 不在 feed，宝盒会被丢弃，中止"; exit 1
+  fi
+done
+echo "OK: 晶晨宝盒官方源 + 依赖全部就位"
+
 echo "=== N1: iStoreOS 全套（istoreos 官方源，首页 0.18.0）==="
 ISTORE_HUB="./package/_istoreos-app-hub"
 ISTORE_LUCI="./package/_istoreos-luci"

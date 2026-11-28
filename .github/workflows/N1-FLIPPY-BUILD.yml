@@ -64,12 +64,12 @@ jobs:
           echo "=== 关键包最终状态 ==="
           for p in honk luci-app-honk luci-app-store luci-app-istorex luci-app-quickstart quickstart \
                    taskd luci-lib-taskd luci-lib-xterm luci-theme-argon luci-app-oaf appfilter \
-                   luci-app-partexp luci-app-diskman luci-app-openclash kmod-oaf; do
+                   luci-app-partexp luci-app-diskman luci-app-openclash luci-app-amlogic kmod-oaf; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then echo "OK   ${p}"; else echo "MISSING ${p}"; fi
           done
-          # OAF / 首页 / honk 三处硬校验：缺任一就中止，避免假成功固件
+          # OAF / 首页 / honk / 晶晨宝盒 四处硬校验：缺任一就中止，避免假成功固件
           for p in honk luci-app-honk luci-app-quickstart quickstart luci-app-oaf appfilter kmod-oaf \
-                   luci-app-partexp luci-app-diskman luci-app-openclash; do
+                   luci-app-partexp luci-app-diskman luci-app-openclash luci-app-amlogic; do
             grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "ERROR: ${p} 未被 Kconfig 选中，终止"; exit 1; }
           done
 
