@@ -30,23 +30,12 @@ AML_MK="$AML_DIR/luci-app-amlogic/Makefile"
 grep -q '^PKG_NAME:=luci-app-amlogic$' "$AML_MK" || { echo "ERROR: 晶晨宝盒包名异常"; exit 1; }
 grep -q 'ophub/luci-app-amlogic' "$AML_MK" || { echo "ERROR: 晶晨宝盒非 ophub 官方源"; exit 1; }
 echo "晶晨宝盒版本: $(grep '^PKG_VERSION:=' "$AML_MK" | head -1)"
-# 宝盒依赖（LUCI_DEPENDS）：独立包按目录校验；rpcd-mod-ucode 是 rpcd 用
-# BuildPlugin,ucode 生成的子包（无独立目录），单独按源码定义校验。
-# 真正的把关在 Configure 的 defconfig 硬校验：缺依赖宝盒就选不中，那步会中止。
-for dep in jq perl pv blkid block-mount curl dosfstools e2fsprogs fdisk losetup lsblk parted uuidgen; do
-  if ls -d package/feeds/*/"$dep" >/dev/null 2>&1; then
-    echo "OK: 晶晨宝盒依赖 $dep 就位"
-  else
-    echo "ERROR: 晶晨宝盒依赖 $dep 不在 feed，宝盒会被丢弃，中止"; exit 1
-  fi
-done
-# rpcd-mod-ucode：由 package/system/rpcd/Makefile 的 BuildPlugin,ucode 生成。
-if grep -rq 'BuildPlugin,ucode' package/system/rpcd/Makefile feeds/packages/system/rpcd/Makefile 2>/dev/null; then
-  echo "OK: 晶晨宝盒依赖 rpcd-mod-ucode 就位（rpcd BuildPlugin,ucode）"
-else
-  echo "WARN: 未找到 rpcd-mod-ucode 定义，最终以 defconfig 硬校验为准"
-fi
-echo "OK: 晶晨宝盒官方源 + 依赖全部就位"
+# 依赖把关不在本步做：LUCI_DEPENDS 的依赖有的在 feeds/（jq/perl/pv），
+# 有的在核心 package/（blkid/block-mount 等），有的是 BuildPlugin 子包
+# （rpcd-mod-ucode），逐个按目录查必然误报。真正可靠的把关在 Configure 步骤：
+# make defconfig 后硬校验 CONFIG_PACKAGE_luci-app-amlogic=y —— 依赖缺任一，
+# 宝盒就选不中，那步会立即中止，绝不会编出点不开的假固件。
+echo "OK: 晶晨宝盒官方源就位（依赖以 defconfig 硬校验为准）"
 
 echo "=== N1: iStoreOS 全套（istoreos 官方源，首页 0.18.0）==="
 ISTORE_HUB="./package/_istoreos-app-hub"
