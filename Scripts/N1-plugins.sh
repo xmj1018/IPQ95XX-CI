@@ -30,15 +30,22 @@ AML_MK="$AML_DIR/luci-app-amlogic/Makefile"
 grep -q '^PKG_NAME:=luci-app-amlogic$' "$AML_MK" || { echo "ERROR: 晶晨宝盒包名异常"; exit 1; }
 grep -q 'ophub/luci-app-amlogic' "$AML_MK" || { echo "ERROR: 晶晨宝盒非 ophub 官方源"; exit 1; }
 echo "晶晨宝盒版本: $(grep '^PKG_VERSION:=' "$AML_MK" | head -1)"
-# 宝盒依赖（LUCI_DEPENDS）：jq/perl/pv/rpcd-mod-ucode 等必须在 feed 就位，
-# 缺任一 make defconfig 会静默丢弃整个宝盒 → U盘写 eMMC 功能失效。
-for dep in jq perl pv rpcd-mod-ucode blkid block-mount curl dosfstools e2fsprogs fdisk losetup lsblk parted uuidgen; do
+# 宝盒依赖（LUCI_DEPENDS）：独立包按目录校验；rpcd-mod-ucode 是 rpcd 用
+# BuildPlugin,ucode 生成的子包（无独立目录），单独按源码定义校验。
+# 真正的把关在 Configure 的 defconfig 硬校验：缺依赖宝盒就选不中，那步会中止。
+for dep in jq perl pv blkid block-mount curl dosfstools e2fsprogs fdisk losetup lsblk parted uuidgen; do
   if ls -d package/feeds/*/"$dep" >/dev/null 2>&1; then
     echo "OK: 晶晨宝盒依赖 $dep 就位"
   else
     echo "ERROR: 晶晨宝盒依赖 $dep 不在 feed，宝盒会被丢弃，中止"; exit 1
   fi
 done
+# rpcd-mod-ucode：由 package/system/rpcd/Makefile 的 BuildPlugin,ucode 生成。
+if grep -rq 'BuildPlugin,ucode' package/system/rpcd/Makefile feeds/packages/system/rpcd/Makefile 2>/dev/null; then
+  echo "OK: 晶晨宝盒依赖 rpcd-mod-ucode 就位（rpcd BuildPlugin,ucode）"
+else
+  echo "WARN: 未找到 rpcd-mod-ucode 定义，最终以 defconfig 硬校验为准"
+fi
 echo "OK: 晶晨宝盒官方源 + 依赖全部就位"
 
 echo "=== N1: iStoreOS 全套（istoreos 官方源，首页 0.18.0）==="
