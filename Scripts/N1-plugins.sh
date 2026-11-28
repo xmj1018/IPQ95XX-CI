@@ -86,6 +86,20 @@ rm -rf package/luci-theme-argon
 git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
 grep -q '^PKG_VERSION:=3.2.0' package/luci-theme-argon/Makefile || { echo "WARN: Argon 版本不是 3.2.0，已是更新版本，继续"; true; }
 
+# ★关键修复（2026-11-29）：coolsnowwolf/lede 的 luci feed 自带旧版独立
+# luci-app-argon-config + luci-i18n-argon-config-zh-cn（依赖前者）。jerrykuku
+# 官方 3.2.0 已把 argon-config 集成进主题本体，LUCI_BASENAME 仍为 argon-config，
+# 由主题自带 po/zh_Hans 生成同名 i18n 包。两套并存会让 make defconfig 选中
+# feed 里那个依赖旧插件的 i18n 包，安装时报
+# "cannot find dependency luci-app-argon-config for luci-i18n-argon-config-zh-cn"
+# → package/install Error 255。这里清掉 feed 里的旧独立包及软链，
+# 保证 i18n 只由主题自带 po 生成（与 HG5585F 同源同机制）。
+for PKG in luci-app-argon-config luci-i18n-argon-config-zh-cn luci-i18n-argon-config-en; do
+  rm -rf "package/feeds/luci/$PKG" 2>/dev/null || :
+  find ./feeds/ -maxdepth 4 -type d -name "$PKG" -exec rm -rf {} + 2>/dev/null || :
+done
+echo "OK: 清掉 feed 旧 argon-config 独立包，i18n 由主题自带 po 生成"
+
 echo "=== N1: OAF（destan19 官方 master）==="
 OAF_DIR="package/OpenAppFilter"
 rm -rf "$OAF_DIR"
@@ -110,17 +124,28 @@ for dep in luci-lib-jsonc luci-compat; do
     echo "ERROR: OAF 依赖 $dep 不在 luci feed，家长控制界面会被丢弃，中止"; exit 1
   fi
 done
-# 首页「家长控制」卡片跳 /admin/services/appfilter，destan19 注册的是 /admin/services/oaf。
+# 首页「家长控制」卡片跳 /admin/services/appfilter，destan19 官方 OAF 只注册
+# /admin/services/oaf。按 iStoreOS 25.12.6 官方实现补一个纯重定向节点：
+# appfilter = call(redirect_to_oaf) + leaf，302 到 /admin/services/oaf。
+# 不用 alias：alias 会在「服务」菜单多出一个重复的「家长控制」项（HG 已踩过这个坑）。
 mkdir -p "$OAF_DIR/luci-app-oaf/luasrc/controller"
-printf '%s\n' \
-  'module("luci.controller.appfilter", package.seeall)' \
-  'function index()' \
-  '    entry({"admin", "services", "appfilter"},' \
-  '          alias("admin", "services", "oaf", "dashboard"),' \
-  '          _("Parental Control"), 20).dependent = true' \
-  'end' \
-  > "$OAF_DIR/luci-app-oaf/luasrc/controller/appfilter.lua"
-echo "OK: 家长控制路径别名 appfilter -> oaf/dashboard"
+cat > "$OAF_DIR/luci-app-oaf/luasrc/controller/appfilter.lua" <<'APPFILTER_EOF'
+-- 与 iStoreOS 25.12.6 官方 luci-app-oaf 的 appfilter 节点实现一致。
+module("luci.controller.appfilter", package.seeall)
+
+function index()
+    entry({"admin", "services", "appfilter"}, call("redirect_to_oaf")).leaf = true
+end
+
+function redirect_to_oaf(path, ...)
+    local newargs = {}
+    if path ~= nil then
+        newargs = {path == "user_list" and "users" or path == "user" and "whitelist" or path == "time" and "mac_filter" or path == "advance" and "advanced" or path, ...}
+    end
+    luci.http.redirect(luci.dispatcher.build_url("admin", "services", "oaf", unpack(newargs)))
+end
+APPFILTER_EOF
+echo "OK: 家长控制 appfilter=官方纯重定向 -> /admin/services/oaf（无重复菜单项）"
 
 echo "=== N1: 设 argon 为默认主题（HG 已验证：bootstrap 会按字母序抢回默认）==="
 find feeds/luci/collections -type f -name Makefile \

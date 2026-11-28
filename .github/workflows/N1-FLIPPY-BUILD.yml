@@ -69,9 +69,20 @@ jobs:
           done
           # OAF / 首页 / honk / 晶晨宝盒 四处硬校验：缺任一就中止，避免假成功固件
           for p in honk luci-app-honk luci-app-quickstart quickstart luci-app-oaf appfilter kmod-oaf \
-                   luci-app-partexp luci-app-diskman luci-app-openclash luci-app-amlogic; do
+                   luci-app-partexp luci-app-diskman luci-app-openclash luci-app-amlogic \
+                   luci-theme-argon luci-i18n-argon-config-zh-cn; do
             grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "ERROR: ${p} 未被 Kconfig 选中，终止"; exit 1; }
           done
+
+          # ★首页五个快捷入口硬校验（与 HG5585F e22bb67 同方案）：
+          # 0.18.0 官方无 store 卡片 id，应用商店走 user-link 自定义入口。
+          LAUNCHER="../n1-files/etc/quickstart/home-launcher.json"
+          [ -f "$LAUNCHER" ] || { echo "ERROR: N1 缺 home-launcher.json，终止"; exit 1; }
+          for cid in network devices fastnet oaf user-link:store files; do
+            grep -q "\"$cid\"" "$LAUNCHER" || { echo "ERROR: 首页 favorites 缺 $cid，终止"; exit 1; }
+          done
+          python3 -c "import json,re,sys; d=json.load(open(sys.argv[1])); fav=d['value']['favorites']; links={l['id']:l for l in d['value']['links']}; assert 'user-link:store' in fav, 'favorites 缺 user-link:store'; l=links.get('user-link:store'); assert l and re.match(r'^http://192\.168\.1\.1/cgi-bin/luci/admin/store/pages/store$', l['url']), '应用商店链接 URL 非法'; assert l['glyph'] in ('globe','folder','layers','network','shield','download','terminal','grid'), '应用商店 glyph 非法'; assert len(fav)<=24 and len(links)<=64, '超出官方上限'" "$LAUNCHER" || { echo "ERROR: home-launcher.json 校验失败，终止"; exit 1; }
+          echo "OK      首页五入口就位: network/devices/fastnet/oaf/应用商店(user-link)/files"
 
       - name: Download package sources
         working-directory: wrt
