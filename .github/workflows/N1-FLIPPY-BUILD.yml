@@ -92,13 +92,24 @@ jobs:
         working-directory: wrt
         run: |
           # honk 的 luci-app-honk 不走标准 luci.mk，Build/Prepare 裸调 po2lmo。
-          LUCIBASE=$(dirname "$(dirname "$(find feeds -name po2lmo.c | head -1)")")
-          if [ -f "$LUCIBASE/src/po2lmo.c" ]; then
+          # 此步只是保险：优先用 luci 标准路径 feeds/luci/modules/luci-base（带 Makefile），
+          # 不再裸用 find|head——openclash 自带一份没 Makefile 的 po2lmo.c，命中它 make clean 会
+          # 报 "No rule to make target 'clean'" 直接中断。失败只告警不中断，交给 luci-base/host 依赖。
+          set +e
+          LUCIBASE="feeds/luci/modules/luci-base"
+          if [ ! -f "$LUCIBASE/src/Makefile" ]; then
+            LUCIBASE=$(dirname "$(dirname "$(find feeds -name po2lmo.c | head -1)")")
+          fi
+          echo "luci-base src: $LUCIBASE/src"
+          if [ -f "$LUCIBASE/src/Makefile" ]; then
             make -C "$LUCIBASE/src" clean po2lmo jsmin
             mkdir -p staging_dir/host/bin
             install -m 0755 "$LUCIBASE/src/po2lmo" staging_dir/host/bin/po2lmo
             [ -x "$LUCIBASE/src/jsmin" ] && install -m 0755 "$LUCIBASE/src/jsmin" staging_dir/host/bin/jsmin
+          else
+            echo "WARN: 未找到带 Makefile 的 po2lmo 源码，交给 luci-base/host 构建依赖处理"
           fi
+          ls -la staging_dir/host/bin/ 2>/dev/null | grep -iE "po2lmo|jsmin" || echo "WARN: po2lmo 尚未生成（将由 luci-base/host 提供）"
 
       - name: Build rootfs
         working-directory: wrt
