@@ -1,0 +1,21 @@
+#!/bin/sh
+# HG5585F 默认 LAN IP 按运营商版本区分：
+#   CT（含 CT-USB-SFP） -> 192.168.55.1
+#   CU（含 CU-USB-SFP） -> 192.168.85.1
+# CT/CU 是同一次编译出的两个 profile、共用一套 rootfs，编译期无法区分，
+# 因此开机首次启动时按 board_name 自动设置，覆盖 config_generate 的默认值。
+# 实测 compatible：
+#   fiberhome,hg5585f-ct            (HG5585F CT / CT-USB-SFP)
+#   fiberhome,hg5585f-cu            (HG5585F CU / CU-USB-SFP)
+
+board="$(board_name 2>/dev/null)"
+case "$board" in
+	fiberhome,hg5585f-ct|fiberhome,hg5585f-ct-usb-sfp)	ipaddr="192.168.55.1" ;;
+	fiberhome,hg5585f-cu|fiberhome,hg5585f-cu-usb-sfp)	ipaddr="192.168.85.1" ;;
+	*)			exit 0 ;;
+esac
+
+[ -n "$ipaddr" ] || exit 0
+uci -q set network.lan.ipaddr="$ipaddr"
+uci -q commit network
+exit 0
