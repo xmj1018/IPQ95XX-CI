@@ -1,0 +1,137 @@
+name: Build Phicomm N1 (Flippy)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      TZ: Asia/Shanghai
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install $(curl -fsSL https://ophub.org/ubuntu2604-make-openwrt-depends) \
+            dwarves python3 python3-pip rsync pigz zstd file qemu-utils gcc-aarch64-linux-gnu
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android || true
+          df -h /
+
+      - name: Clone upstream rootfs source (latest)
+        run: |
+          # Flippy README 首选 rootfs 源；每次拉 coolsnowwolf/lede 最新 master。
+          git clone --depth=1 --single-branch https://github.com/coolsnowwolf/lede.git wrt
+          echo "UPSTREAM_COMMIT=$(git -C wrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      - name: Update and install upstream feeds
+        working-directory: wrt
+        run: |
+          [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Add plugins (official author repos, latest)
+        run: |
+          bash Scripts/N1-plugins.sh "$GITHUB_WORKSPACE/wrt" "$GITHUB_WORKSPACE"
+
+      - name: Overlay N1 files (hostname / homepage topbar)
+        run: |
+          # files/ 会被 OpenWrt 原样合并进 rootfs；首页顶部状态栏依赖 quickstart
+          # 的 http.sock，开机 uci-default 保证目录和服务状态，避免顶栏显示「—」。
+          rm -rf wrt/files
+          cp -af n1-files wrt/files
+          chmod +x wrt/files/etc/uci-defaults/*
+          echo "=== N1 overlay ==="
+          find wrt/files -type f | sort
+
+      - name: Configure
+        run: |
+          cd wrt
+          # 显式锁定 armsr/armv8（Flippy 打包要求的 rootfs 架构），
+          # 再叠 N1 插件配置，最后 defconfig 收敛依赖。
+          printf '%s\n' 'CONFIG_TARGET_armsr=y' 'CONFIG_TARGET_armsr_armv8=y' \
+            'CONFIG_TARGET_armsr_armv8_generic=y' > .config
+          make defconfig
+          cat ../Config/N1.config >> .config
+          make defconfig
+          echo "=== 关键包最终状态 ==="
+          for p in honk luci-app-honk luci-app-store luci-app-istorex luci-app-quickstart quickstart \
+                   taskd luci-lib-taskd luci-lib-xterm luci-theme-argon luci-app-oaf appfilter \
+                   luci-app-partexp luci-app-diskman luci-app-openclash kmod-oaf; do
+            if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then echo "OK   ${p}"; else echo "MISSING ${p}"; fi
+          done
+          # OAF / 首页 / honk 三处硬校验：缺任一就中止，避免假成功固件
+          for p in honk luci-app-honk luci-app-quickstart quickstart luci-app-oaf appfilter kmod-oaf \
+                   luci-app-partexp luci-app-diskman luci-app-openclash; do
+            grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "ERROR: ${p} 未被 Kconfig 选中，终止"; exit 1; }
+          done
+
+      - name: Download package sources
+        working-directory: wrt
+        run: make download -j"$(nproc)" || true
+
+      - name: Prebuild luci host tools
+        working-directory: wrt
+        run: |
+          # honk 的 luci-app-honk 不走标准 luci.mk，Build/Prepare 裸调 po2lmo。
+          LUCIBASE=$(dirname "$(dirname "$(find feeds -name po2lmo.c | head -1)")")
+          if [ -f "$LUCIBASE/src/po2lmo.c" ]; then
+            make -C "$LUCIBASE/src" clean po2lmo jsmin
+            mkdir -p staging_dir/host/bin
+            install -m 0755 "$LUCIBASE/src/po2lmo" staging_dir/host/bin/po2lmo
+            [ -x "$LUCIBASE/src/jsmin" ] && install -m 0755 "$LUCIBASE/src/jsmin" staging_dir/host/bin/jsmin
+          fi
+
+      - name: Build rootfs
+        working-directory: wrt
+        run: |
+          make -j"$(nproc)" || make -j1 V=s
+          ROOTFS=$(find bin/targets -name 'openwrt-armsr-armv8-generic-rootfs.tar.gz' | head -1)
+          [ -n "$ROOTFS" ] || { echo "ERROR: 未找到 rootfs.tar.gz"; exit 1; }
+          cp -f "$ROOTFS" "$GITHUB_WORKSPACE/n1-rootfs.tar.gz"
+          ls -lh "$GITHUB_WORKSPACE/n1-rootfs.tar.gz"
+
+      - name: Build Flippy kernel with BTF and OAF module
+        run: |
+          bash Scripts/N1-kernel.sh "$GITHUB_WORKSPACE/kernel-work" "$GITHUB_WORKSPACE/kernel-pkg"
+          ls -lh "$GITHUB_WORKSPACE/kernel-pkg"
+
+      - name: Package N1 image with Flippy packit
+        run: |
+          set -e
+          git clone --depth=1 --single-branch --branch master https://github.com/unifreq/openwrt_packit.git /opt/openwrt_packit
+          cd /opt/openwrt_packit
+          cp -f "$GITHUB_WORKSPACE/n1-rootfs.tar.gz" ./openwrt-armsr-armv8-generic-rootfs.tar.gz
+          export KERNEL_VERSION="${KERNEL_VERSION}"
+          export KERNEL_PKG_HOME="${KERNEL_PKG_HOME}"
+          export WHOAMI="N1-CI"
+          export OPENWRT_VER="R$(date +%y.%m.%d)"
+          export OPENWRT_IP="192.168.1.1"
+          sudo -E env KERNEL_VERSION="$KERNEL_VERSION" KERNEL_PKG_HOME="$KERNEL_PKG_HOME" \
+            WHOAMI="$WHOAMI" OPENWRT_VER="$OPENWRT_VER" ./mk_s905d_n1.sh
+          ls -lh output/
+          echo "RELEASE_TAG=n1-flippy-$(date +%y%m%d-%H%M)" >> "$GITHUB_ENV"
+
+      - name: Upload to Release
+        uses: ophub/upload-to-releases@main
+        with:
+          tag: ${{ env.RELEASE_TAG }}
+          artifacts: /opt/openwrt_packit/output/*
+          allow_updates: true
+          make_latest: true
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ### Phicomm N1（S905D）Flippy 固件
+            - 默认 IP：192.168.1.1 / root / password
+            - 内核：Flippy 官方 6.12（含 BTF + OAF netfilter 模块）
+            - 组件：Argon 3.2.0、Honk 最新、iStoreOS 全套（首页 0.18.0 + 家长控制）、
+              OAF、分区扩容、磁盘管理、OpenClash
+            - 源码：coolsnowwolf/lede、unifreq/openwrt_packit、unifreq/linux-6.12.y
+            - 上游 commit：${{ env.UPSTREAM_COMMIT }}

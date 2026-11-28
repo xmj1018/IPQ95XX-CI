@@ -1,0 +1,20 @@
+#!/bin/sh
+# N1 首次开机：主机名 + 首页顶部状态栏后端保障。
+# quickstart 0.18.0 顶部 CPU/内存/温度走 http.sock 反代 /system/status/；
+# 目录缺失或服务未启用会让顶栏显示「—」，这里只做兜底，不改官方代码。
+[ -f /etc/config/system ] || exit 0
+
+# 首页顶栏/设备名牌：Phicomm N1（同一行完整显示，hostname 与 description 一致）
+uci -q set system.@system[0].hostname='Phicomm N1'
+uci -q set system.@system[0].description='Phicomm N1'
+uci -q commit system
+
+mkdir -p /var/run/quickstart
+chmod 755 /var/run/quickstart
+
+# 确保首页后端服务开机自启（官方 init 已带 --http-unix）。
+if [ -x /etc/init.d/quickstart ]; then
+    /etc/init.d/quickstart enable >/dev/null 2>&1
+fi
+
+exit 0
