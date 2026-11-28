@@ -3,7 +3,7 @@
 # 编译 N1（Amlogic S905D）专用 Flippy 内核包：
 #   - 源码：unifreq/linux-6.12.y（Flippy 官方，每次拉最新）
 #   - 配置：unifreq/arm64-kernel-configs（作者官方 config，取最新 6.12 flippy）
-#   - 开启 honk 所需 BTF/eBPF/sched-bpf/veth/nft-queue
+#   - 开启 honk 所需 BTF/eBPF(cls_bpf+act_bpf)/veth/nft-queue
 #   - 把 OAF（destan19/OpenAppFilter 官方）netfilter 模块编进模块包
 #   产物：KERNEL_PKG_HOME 下 boot-<ver>.tar.gz / modules-<ver>.tar.gz /
 #         dtb-amlogic-<ver>.tar.gz，供 unifreq/openwrt_packit 直接打包。
@@ -54,7 +54,9 @@ scripts/config --enable CGROUP_BPF
 scripts/config --enable BPF_JIT
 # honk 的 hook 链：sched-bpf / veth / nft-queue 必须是模块，否则 rootfs 里的
 # kmod 被 packit 丢弃后用户态起不来。
-scripts/config --set-val NET_SCH_BPF m
+# 注意：内核 6.12 里没有 NET_SCH_BPF 这个符号（OpenWrt kmod-sched-bpf 实际装的
+# 就是 cls_bpf.ko + act_bpf.ko）。旧脚本 set-val NET_SCH_BPF m 会被 olddefconfig
+# 静默丢弃、硬校验必然失败。正确符号是 NET_CLS_BPF / NET_ACT_BPF。
 scripts/config --set-val NET_CLS_BPF m
 scripts/config --set-val NET_ACT_BPF m
 scripts/config --set-val VETH m
@@ -71,7 +73,8 @@ make olddefconfig
 # 硬校验：BTF 是 honk 启动前提，被 olddefconfig 关掉就中止，不出假固件。
 grep -q '^CONFIG_DEBUG_INFO_BTF=y' .config || { echo "ERROR: BTF 未生效，honk 无法启动"; exit 1; }
 grep -q '^CONFIG_BPF_SYSCALL=y' .config || { echo "ERROR: BPF syscall 未生效"; exit 1; }
-grep -q '^CONFIG_NET_SCH_BPF=m' .config || { echo "ERROR: sched-bpf 模块未生效"; exit 1; }
+grep -q '^CONFIG_NET_CLS_BPF=m' .config || { echo "ERROR: cls_bpf 模块未生效"; exit 1; }
+grep -q '^CONFIG_NET_ACT_BPF=m' .config || { echo "ERROR: act_bpf 模块未生效"; exit 1; }
 grep -q '^CONFIG_ZRAM=m' .config || { echo "ERROR: zram 模块未生效（zram-swap 会不可用）"; exit 1; }
 
 KVER=$(make -s kernelrelease)
