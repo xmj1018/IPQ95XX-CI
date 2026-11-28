@@ -301,6 +301,26 @@ jobs:
             echo "ERROR: LAN IP 脚本内容异常，中止"; exit 1; }
           echo "OK      LAN IP 脚本就位: CT=192.168.55.1 / CU=192.168.85.1"
 
+          # ★家长控制：overlay 把 appfilter.lua 别名 controller 直接写进固件。
+          #   首页跳 /admin/services/appfilter，destan19 OAF 只注册 /admin/services/oaf。
+          #   别名转发到 oaf/dashboard（OAF firstchild 首子节点）。
+          APPFILTER="wrt/files/usr/lib/lua/luci/controller/appfilter.lua"
+          grep -q 'luci.controller.appfilter' "$APPFILTER" && \
+            grep -q 'alias("admin", "services", "oaf", "dashboard")' "$APPFILTER" || {
+            echo "ERROR: 家长控制别名 appfilter.lua 缺失或内容异常，中止"; exit 1; }
+          echo "OK      家长控制别名就位: appfilter -> oaf/dashboard"
+
+          # ★首页导航：favorites 必须含那排快捷卡片（网络向导/局域网设备/网络测速/
+          #   家长控制/应用商店/文件管理），否则首页顶部那排全不显示。
+          LAUNCHER="wrt/files/etc/quickstart/home-launcher.json"
+          for cid in network devices fastnet oaf store files; do
+            grep -q "\"$cid\"" "$LAUNCHER" || {
+              echo "ERROR: 首页 favorites 缺卡片 $cid，中止"; exit 1; }
+          done
+          python3 -c "import json;json.load(open('$LAUNCHER'))" || {
+            echo "ERROR: home-launcher.json 不是合法 JSON，中止"; exit 1; }
+          echo "OK      首页导航卡片就位: network/devices/fastnet/oaf/store/files"
+
           # ★根治 apk update 报 7 个 404 源错误：
           # base-files 的 Makefile 会把 distfeeds.list 打包进 base-files IPK，
           # 里面按每个 feed 拼一行 .../packages/<feed>/packages.adb，
