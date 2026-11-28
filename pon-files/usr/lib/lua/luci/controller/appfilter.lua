@@ -1,13 +1,18 @@
--- iStoreOS quickstart 首页「家长控制」卡片跳转 /cgi-bin/luci/admin/services/appfilter
--- 但 destan19/OpenAppFilter 官方只注册 /admin/services/oaf（firstchild -> dashboard）。
--- 这里用 overlay 直接把别名 controller 写进固件 rootfs，避免依赖包 Makefile 扫描而丢失。
--- appfilter -> oaf/dashboard（OAF firstchild 的第一个子节点，序号 10）。
+-- 与 iStoreOS 25.12.6 官方 luci-app-oaf 的 appfilter 节点实现完全一致。
+-- 首页「家长控制」卡片跳 /cgi-bin/luci/admin/services/appfilter；官方做法是把它
+-- 注册为一个纯重定向(call)+leaf，302 到 /admin/services/oaf（地址栏最终显示 oaf，
+-- 服务菜单只高亮 OAF行为管理，不产生重复的「家长控制」菜单项）。
+-- destan19 版 OAF 只注册 oaf 节点、无此重定向，故用 overlay 补上（不改 OAF 本体源码）。
 module("luci.controller.appfilter", package.seeall)
 
 function index()
-    -- hidden=true: 节点保留（首页卡片跳 /admin/services/appfilter 可正常转发到 OAF），
-    -- 但不在「服务」菜单里显示重复项（家长控制只在首页那排卡片上出现）。
-    entry({"admin", "services", "appfilter"},
-          alias("admin", "services", "oaf", "dashboard"),
-          _("家长控制"), 20).hidden = true
+    entry({"admin", "services", "appfilter"}, call("redirect_to_oaf")).leaf = true
+end
+
+function redirect_to_oaf(path, ...)
+    local newargs = {}
+    if path ~= nil then
+        newargs = {path == "user_list" and "users" or path == "user" and "whitelist" or path == "time" and "mac_filter" or path == "advance" and "advanced" or path, ...}
+    end
+    luci.http.redirect(luci.dispatcher.build_url("admin", "services", "oaf", unpack(newargs)))
 end

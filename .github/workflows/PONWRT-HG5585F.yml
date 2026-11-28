@@ -252,23 +252,27 @@ jobs:
             if ls -d package/feeds/luci/"$dep" >/dev/null 2>&1; then echo "OK      OAF dep: $dep"; else echo "ERROR: OAF 依赖 $dep 不在 luci feed，中止"; exit 1; fi
           done
           echo "OK      OAF 三包 + 依赖全部就位（官方源 destan19/OpenAppFilter）"
-          # ★首页「家长控制」卡片兼容：iStoreOS 官方首页（含 0.18.0）点家长控制跳
-          #   /cgi-bin/luci/admin/services/appfilter；而 destan19 版 OAF 注册的菜单是
-          #   /admin/services/oaf，路径对不上导致 404。官网固件用的是 openwrt/luci 版
-          #   luci-app-oaf（菜单本就是 appfilter），我们按用户要求用 destan19 作者源，
-          #   这里只加一个路径别名转发，OAF 本体代码不碰，效果与官网一致。
+          # ★首页「家长控制」卡片兼容：拆 iStoreOS 25.12.6 官方固件确认，官方 appfilter
+          #   节点是纯重定向(call)+leaf -> 302 到 /admin/services/oaf（地址栏最终显示 oaf，
+          #   服务菜单只高亮 OAF行为管理，无重复项）。destan19 版 OAF 只注册 oaf 节点无此
+          #   重定向，这里按其官方同款实现补上；OAF 本体代码不碰。
           mkdir -p "$OAF_DIR/luci-app-oaf/luasrc/controller"
           printf '%s\n' \
             'module("luci.controller.appfilter", package.seeall)' \
             '' \
             'function index()' \
-            '    -- hidden: 只做首页卡片跳转接应，不在服务菜单显示重复项' \
-            '    entry({"admin", "services", "appfilter"},' \
-            '          alias("admin", "services", "oaf", "dashboard"),' \
-            '          _("Parental Control"), 20).hidden = true' \
+            '    entry({"admin", "services", "appfilter"}, call("redirect_to_oaf")).leaf = true' \
+            'end' \
+            '' \
+            'function redirect_to_oaf(path, ...)' \
+            '    local newargs = {}' \
+            '    if path ~= nil then' \
+            '        newargs = {path == "user_list" and "users" or path == "user" and "whitelist" or path == "time" and "mac_filter" or path == "advance" and "advanced" or path, ...}' \
+            '    end' \
+            '    luci.http.redirect(luci.dispatcher.build_url("admin", "services", "oaf", unpack(newargs)))' \
             'end' \
             > "$OAF_DIR/luci-app-oaf/luasrc/controller/appfilter.lua"
-          echo "OK      家长控制路径别名 appfilter -> oaf/dashboard（修官网首页卡片 404）"
+          echo "OK      家长控制 appfilter 节点=官方纯重定向 -> /admin/services/oaf（无重复菜单项）"
           # 依赖校验：两插件的所有依赖必须全部就位，否则 make defconfig 会静默丢弃
           for p in luci-app-partexp luci-app-diskman fdisk block-mount bc blkid parted btrfs-progs losetup resize2fs e2fsprogs f2fs-tools kmod-loop lsblk ucode smartmontools wipefs dosfstools exfat-fsck exfat-mkfs swap-utils xfs-mkfs kmod-fs-exfat kmod-fs-f2fs kmod-fs-vfat kmod-fs-xfs; do
             if ls -d package/feeds/*/"$p" >/dev/null 2>&1; then echo "OK      $p"; else echo "MISSING $p"; fi
@@ -302,15 +306,16 @@ jobs:
             echo "ERROR: LAN IP 脚本内容异常，中止"; exit 1; }
           echo "OK      LAN IP 脚本就位: CT=192.168.55.1 / CU=192.168.85.1"
 
-          # ★家长控制：overlay 把 appfilter.lua 别名 controller 直接写进固件。
-          #   首页跳 /admin/services/appfilter，destan19 OAF 只注册 /admin/services/oaf。
-          #   别名转发到 oaf/dashboard（OAF firstchild 首子节点）。
+          # ★家长控制：overlay 把 appfilter.lua 官方同款纯重定向 controller 写进固件。
+          #   拆 iStoreOS 25.12.6 官方实现：appfilter=call(redirect_to_oaf)+leaf -> 302 到
+          #   /admin/services/oaf；地址栏显示 oaf，服务菜单无重复「家长控制」项。
           APPFILTER="wrt/files/usr/lib/lua/luci/controller/appfilter.lua"
           grep -q 'luci.controller.appfilter' "$APPFILTER" && \
-            grep -q 'alias("admin", "services", "oaf", "dashboard")' "$APPFILTER" && \
-            grep -q '\.hidden = true' "$APPFILTER" || {
-            echo "ERROR: 家长控制别名 appfilter.lua 缺失/未隐藏，中止"; exit 1; }
-          echo "OK      家长控制别名就位: appfilter -> oaf/dashboard（hidden, 服务菜单不重复）"
+            grep -q 'call("redirect_to_oaf")' "$APPFILTER" && \
+            grep -q 'luci.http.redirect' "$APPFILTER" && \
+            grep -q '"admin", "services", "oaf"' "$APPFILTER" || {
+            echo "ERROR: 家长控制 appfilter.lua 官方重定向实现缺失，中止"; exit 1; }
+          echo "OK      家长控制 appfilter=官方纯重定向 -> oaf（服务菜单无重复项）"
 
           # ★首页导航：favorites 必须含那排快捷卡片（网络向导/局域网设备/网络测速/
           #   家长控制/应用商店/文件管理），否则首页顶部那排全不显示。
