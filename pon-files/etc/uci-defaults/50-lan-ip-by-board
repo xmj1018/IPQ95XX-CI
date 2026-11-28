@@ -18,4 +18,14 @@ esac
 [ -n "$ipaddr" ] || exit 0
 uci -q set network.lan.ipaddr="$ipaddr"
 uci -q commit network
+
+# 首页「应用商店」快捷入口（user-link:store）的 URL 指向本机软件中心。
+# CT/CU 共用一套 rootfs，预置 JSON 里写的是 CT 的 192.168.55.1；
+# 这里按实际 board 把链接里的 IP 同步成本机 LAN IP，否则 CU 版会跳到错误地址。
+# 注意：home-launcher.json 的 generation 只是 32 位 hex 格式校验、不校验内容 hash，
+# 因此在 quickstart 首次读取前改文件不会被判为篡改（见官方 homeconfig/store.go）。
+LAUNCHER="/etc/quickstart/home-launcher.json"
+if [ -f "$LAUNCHER" ]; then
+	sed -i "s#http://192\.168\.55\.1/cgi-bin/luci/admin/store/pages/store#http://${ipaddr}/cgi-bin/luci/admin/store/pages/store#" "$LAUNCHER"
+fi
 exit 0
