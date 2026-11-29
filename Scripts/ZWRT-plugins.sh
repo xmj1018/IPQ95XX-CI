@@ -76,7 +76,8 @@ echo "OAF commit: $(git -C "$OAF_DIR" rev-parse --short HEAD)"
 #   <string.h> include，GCC 14 把隐式函数声明当 error（fwx_main.c:295 error:
 #   implicit declaration of function 'strncpy'）。补一行 include 即可，不改 OAF 逻辑。
 #   上游源码原样保留（每次 clone 最新），补丁在 clone 后打。
-for src in oaf/src/fwx_main.c open-app-filter/src/fwx_main.c; do
+# 内核模块 fwx_main.c（用户态 appfilter/src 下没有此文件，别写错路径）。
+for src in oaf/src/fwx_main.c; do
   [ -f "$OAF_DIR/$src" ] || continue
   grep -q '#include <linux/string.h>' "$OAF_DIR/$src" || \
     sed -i '0,/^#include /{/^#include /i #include <linux/string.h>
@@ -87,18 +88,30 @@ for src in oaf/src/fwx_main.c open-app-filter/src/fwx_main.c; do
 done
 # ★fix(2026-11-30 第2轮失败): 仅补 <linux/string.h> 不够——Linux 7.3 内核该头
 #   不再声明 strncpy，GCC14 报 error: implicit declaration of function 'strncpy'
-#   （fwx_main.c:296）。OAF 官方 Makefile 的 KCFLAGS 已把 missing-prototypes 等
-#   一堆严格告警降级为 warning，唯独漏了 implicit-function-declaration。补这一项
-#   让首次隐式声明从 error 降为 warning（后续 builtin-declaration-mismatch 本来
-#   就是 warning），编译即可通过。不动 OAF 任何逻辑，仅编译 flag。
-for mk in oaf/Makefile open-app-filter/Makefile; do
-  [ -f "$OAF_DIR/$mk" ] || continue
-  grep -q -- '-Wno-error=implicit-function-declaration' "$OAF_DIR/$mk" || \
-    sed -i 's/^KCFLAGS := /KCFLAGS := -Wno-error=implicit-function-declaration \\\n           /' "$OAF_DIR/$mk"
-  grep -q -- '-Wno-error=implicit-function-declaration' "$OAF_DIR/$mk" || \
-    { echo "ERROR: OAF $mk KCFLAGS 补丁未生效，中止"; exit 1; }
-  echo "OK: OAF $mk KCFLAGS 已加 -Wno-error=implicit-function-declaration"
-done
+#   （fwx_main.c:296）。两个 Makefile 结构不同，分开处理：
+#   1) oaf/Makefile（内核模块）：官方 KCFLAGS 已把 missing-prototypes 等一堆严格
+#      告警降为 warning，唯独漏了 implicit-function-declaration。补这一项让首次
+#      隐式声明从 error 降为 warning（后续 builtin-declaration-mismatch 本就是 warning）。
+#   2) open-app-filter/Makefile（用户态 appfilter）：没有 KCFLAGS，而是作者主动写了
+#      TARGET_CFLAGS += -Werror=implicit-function-declaration 把它开成 error；降级为
+#      -Wno-error= 即可。注意该源码 strncpy 都已 include <string.h>，无隐式声明，
+#      这行 -Werror 只是保险，降级不影响功能。
+#   均不动 OAF 逻辑，仅编译 flag。
+OAF_KMK="$OAF_DIR/oaf/Makefile"
+if [ -f "$OAF_KMK" ]; then
+  grep -q -- '-Wno-error=implicit-function-declaration' "$OAF_KMK" || \
+    sed -i 's/^KCFLAGS := /KCFLAGS := -Wno-error=implicit-function-declaration \\\n           /' "$OAF_KMK"
+  grep -q -- '-Wno-error=implicit-function-declaration' "$OAF_KMK" || \
+    { echo "ERROR: OAF oaf/Makefile KCFLAGS 补丁未生效，中止"; exit 1; }
+  echo "OK: OAF oaf/Makefile KCFLAGS 已加 -Wno-error=implicit-function-declaration"
+fi
+APPFILTER_MK="$OAF_DIR/open-app-filter/Makefile"
+if [ -f "$APPFILTER_MK" ]; then
+  sed -i 's/-Werror=implicit-function-declaration/-Wno-error=implicit-function-declaration/g' "$APPFILTER_MK"
+  grep -q -- '-Werror=implicit-function-declaration' "$APPFILTER_MK" && \
+    { echo "ERROR: OAF open-app-filter/Makefile -Werror 降级未生效，中止"; exit 1; }
+  echo "OK: OAF open-app-filter/Makefile 已将 -Werror=implicit-function-declaration 降级"
+fi
 # OAF 后端包命名（destan19 官方）：oaf(内核模块) / luci-app-oaf(界面) / appfilter(配置)。
 # 实际 Makefile 名以源码为准，这里只做"存在性"校验。
 for mk in luci-app-oaf/Makefile oaf/Makefile open-app-filter/Makefile; do
