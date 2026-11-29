@@ -1,0 +1,8 @@
+#!/bin/sh
+# HG5585F 默认 LAN IP 统一为 192.168.55.1。
+# CT / CU / USB-SFP 等所有变体都用同一个地址，不再按机型拆开（用户 2026-11-29 决定）。
+# 本文件只 overlay 到 HG5585F 固件，故无条件设置；覆盖 config_generate 默认的 192.168.1.1。
+# 由 uci-defaults 机制在首次开机执行（需 0755 权限）。
+uci -q set network.lan.ipaddr="192.168.55.1"
+uci -q commit network
+exit 0

@@ -297,12 +297,14 @@ jobs:
           cp -af pon-files/. wrt/files/
           echo "overlay files: $(find wrt/files -type f | wc -l)"
 
-          # ★LAN IP 回归 PONWRT 官方默认 192.168.1.1：
-          #   不再用 50-lan-ip-by-board 按 CT/CU 改 IP（实测导致部分机器进不去后台）。
-          #   确认没有残留的改 IP 脚本，否则中止。
-          [ ! -e wrt/files/etc/uci-defaults/50-lan-ip-by-board ] || {
-            echo "ERROR: 发现残留的 50-lan-ip-by-board，会篡改官方默认 IP，中止"; exit 1; }
-          echo "OK      LAN IP 走 PONWRT 官方默认 192.168.1.1（无篡改脚本）"
+          # ★LAN IP 统一为 192.168.55.1（2026-11-29 用户决定：CT/CU 不再拆开改）：
+          #   首次开机由 uci-defaults 覆盖 config_generate 默认的 192.168.1.1。
+          #   uci-defaults 必须有可执行权限才会被首次开机执行。
+          chmod +x wrt/files/etc/uci-defaults/50-lan-ip-by-board || {
+            echo "ERROR: LAN IP 脚本缺失或无法赋可执行权限，中止"; exit 1; }
+          grep -q '192.168.55.1' wrt/files/etc/uci-defaults/50-lan-ip-by-board || {
+            echo "ERROR: LAN IP 脚本内容异常（缺 192.168.55.1），中止"; exit 1; }
+          echo "OK      LAN IP 脚本就位: 统一 192.168.55.1（CT/CU/所有变体）"
 
           # ★家长控制：overlay 把 appfilter.lua 官方同款纯重定向 controller 写进固件。
           #   拆 iStoreOS 25.12.6 官方实现：appfilter=call(redirect_to_oaf)+leaf -> 302 到
@@ -324,7 +326,7 @@ jobs:
             grep -q "\"$cid\"" "$LAUNCHER" || {
               echo "ERROR: 首页 favorites 缺卡片 $cid，中止"; exit 1; }
           done
-          python3 -c "import json,re,sys; d=json.load(open(sys.argv[1])); fav=d['value']['favorites']; links={l['id']:l for l in d['value']['links']}; assert 'user-link:store' in fav, 'favorites 缺 user-link:store'; l=links.get('user-link:store'); assert l and re.match(r'^http://192\.168\.1\.1/cgi-bin/luci/admin/store/pages/store$', l['url']), '应用商店链接 URL 必须是官方默认 192.168.1.1'; assert l['glyph'] in ('globe','folder','layers','network','shield','download','terminal','grid'), '应用商店 glyph 非法'; assert len(fav)<=24 and len(links)<=64, '超出官方上限'" "$LAUNCHER" || { echo "ERROR: home-launcher.json 校验失败，中止"; exit 1; }
+          python3 -c "import json,re,sys; d=json.load(open(sys.argv[1])); fav=d['value']['favorites']; links={l['id']:l for l in d['value']['links']}; assert 'user-link:store' in fav, 'favorites 缺 user-link:store'; l=links.get('user-link:store'); assert l and re.match(r'^http://192\.168\.55\.1/cgi-bin/luci/admin/store/pages/store$', l['url']), '应用商店链接 URL 必须是 192.168.55.1'; assert l['glyph'] in ('globe','folder','layers','network','shield','download','terminal','grid'), '应用商店 glyph 非法'; assert len(fav)<=24 and len(links)<=64, '超出官方上限'" "$LAUNCHER" || { echo "ERROR: home-launcher.json 校验失败，中止"; exit 1; }
           echo "OK      首页导航卡片就位: network/devices/fastnet/oaf/应用商店(user-link)/files"
 
           # ★根治 apk update 报 7 个 404 源错误：
@@ -434,6 +436,14 @@ jobs:
           if make -j"$(nproc)" V=s > ../build.log 2>&1; then
             echo "########## BUILD OK ##########"
             tail -n 40 ../build.log
+            # ★编译后硬校验：确认 LAN IP 脚本确实进了 rootfs（overlay 生效的直接证据）。
+            #   只在本机 build_dir 里查，不依赖解包 itb，避免 squashfs 偏移假设。
+            ROOT_SCRIPT=$(find build_dir -path '*/etc/uci-defaults/50-lan-ip-by-board' -type f 2>/dev/null | head -1)
+            [ -n "$ROOT_SCRIPT" ] || {
+              echo "ERROR: 编译后 rootfs 未找到 50-lan-ip-by-board，LAN IP 不会生效，中止"; exit 1; }
+            grep -q '192.168.55.1' "$ROOT_SCRIPT" || {
+              echo "ERROR: rootfs 里 LAN IP 脚本内容异常（缺 192.168.55.1），中止"; exit 1; }
+            echo "OK      编译后 rootfs 确认含 LAN IP 脚本(统一 55.1): $ROOT_SCRIPT"
           else
             echo "########## BUILD FAILED ##########"
             echo "--- 失败点（make 报错） ---"
