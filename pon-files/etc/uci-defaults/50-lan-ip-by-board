@@ -1,8 +1,32 @@
 #!/bin/sh
-# HG5585F 默认 LAN IP 统一为 192.168.55.1。
-# CT / CU / USB-SFP 等所有变体都用同一个地址，不再按机型拆开（用户 2026-11-29 决定）。
-# 本文件只 overlay 到 HG5585F 固件，故无条件设置；覆盖 config_generate 默认的 192.168.1.1。
-# 由 uci-defaults 机制在首次开机执行（需 0755 权限）。
-uci -q set network.lan.ipaddr="192.168.55.1"
+# HG5585F 默认 LAN IP 按运营商版本区分（2026-11-29 定案，与用户真机备份完全一致）：
+#   CT（含 CT-USB-SFP） -> 192.168.55.1
+#   CU（含 CU-USB-SFP） -> 192.168.85.1
+# CT/CU 是同一次编译出的两个 profile、共用一套 rootfs，编译期无法区分，
+# 因此开机首次启动时按 board_name 自动设置，覆盖 config_generate 默认的 192.168.1.1。
+# 实测（pbs05/ponwrt 上游 /etc/board.d/02_network 与 /lib/preinit/02_sysinfo）：
+#   compatible / board_name：
+#     fiberhome,hg5585f-ct / fiberhome,hg5585f-cu
+# 用户两份真机备份实证此机制生效：CT 机拿到 55.1、CU 机拿到 85.1，后台可进、配置可导出。
+
+board="$(board_name 2>/dev/null)"
+case "$board" in
+	fiberhome,hg5585f-ct|fiberhome,hg5585f-ct-usb-sfp)	ipaddr="192.168.55.1" ;;
+	fiberhome,hg5585f-cu|fiberhome,hg5585f-cu-usb-sfp)	ipaddr="192.168.85.1" ;;
+	*)			exit 0 ;;
+esac
+
+[ -n "$ipaddr" ] || exit 0
+uci -q set network.lan.ipaddr="$ipaddr"
 uci -q commit network
+
+# 首页「应用商店」快捷入口（user-link:store）的 URL 指向本机软件中心。
+# CT/CU 共用一套 rootfs，预置 JSON 里写的是 CT 的 192.168.55.1；
+# 这里按实际 board 把链接里的 IP 同步成本机 LAN IP，否则 CU 版会跳到错误地址。
+# 注意：home-launcher.json 的 generation 只是 32 位 hex 格式校验、不校验内容 hash，
+# 因此在 quickstart 首次读取前改文件不会被判为篡改（见官方 homeconfig/store.go）。
+LAUNCHER="/etc/quickstart/home-launcher.json"
+if [ -f "$LAUNCHER" ]; then
+	sed -i "s#http://192\.168\.55\.1/cgi-bin/luci/admin/store/pages/store#http://${ipaddr}/cgi-bin/luci/admin/store/pages/store#" "$LAUNCHER"
+fi
 exit 0
