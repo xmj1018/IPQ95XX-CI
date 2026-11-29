@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# ============================================================
+# ZWRT F7005MV3 插件接入：honk / Argon / OAF / iStoreOS 全套
+# 全部走原作者官方仓库，每次编译拉最新（用户长期规则）。
+# 首页/家长控制保持 iStoreOS 官方原样：不预置卡片、不做 appfilter 重定向。
+# 用法：ZWRT-plugins.sh <ZWRT源码目录>
+# ============================================================
+set -euo pipefail
+
+OWRT_ROOT="${1:?usage: ZWRT-plugins.sh <zwrt-root>}"
+cd "$OWRT_ROOT"
+
+echo "=== F7005MV3: 安装插件 feed（作者官方源）==="
+# honk 的 OpenWrt 集成包原作者就是 kenzok8（核心 daeuniverse/honk、Web Zakkaus/doona），
+# 非中间打包仓（已核实，与 HG5585F/N1 同款源）。
+grep -q '^src-git honk ' feeds.conf || echo "src-git honk https://github.com/kenzok8/openwrt-honk.git" >> feeds.conf
+./scripts/feeds update honk
+./scripts/feeds install -p honk honk luci-app-honk 2>/dev/null || ./scripts/feeds install luci-app-honk
+
+echo "=== F7005MV3: iStoreOS 全套（istoreos 官方源，首页 0.18.0）==="
+ISTORE_HUB="./package/_istoreos-app-hub"
+ISTORE_LUCI="./package/_istoreos-luci"
+rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
+git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istoreos-app-hub.git "$ISTORE_HUB"
+git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istore.git "$ISTORE_LUCI"
+
+# 清掉 feed 里可能存在的同名包，避免与官方源冲突
+for PKG in quickstart luci-app-quickstart luci-app-istorex luci-app-store taskd luci-lib-taskd luci-lib-xterm; do
+  find ./feeds/luci/ ./feeds/packages/ -maxdepth 4 -type d -iname "*$PKG*" -exec rm -rf {} + 2>/dev/null || :
+done
+
+copy_istore_pkg() {
+  local src="$1" name="$2"
+  [ -d "$src" ] || { echo "ERROR: 官方包源不存在: $src"; exit 1; }
+  rm -rf "./package/$name"
+  cp -af "$src" "./package/$name"
+}
+copy_istore_pkg "$ISTORE_HUB/apps/istorex/luci-app-istorex" luci-app-istorex
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-app-store"      luci-app-store
+copy_istore_pkg "$ISTORE_LUCI/luci/taskd"               taskd
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-taskd"      luci-lib-taskd
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-xterm"      luci-lib-xterm
+
+QS_MK="$ISTORE_HUB/apps/quickstart/quickstart/Makefile"
+FRONT_MK="$ISTORE_HUB/apps/quickstart/luci-app-quickstart/Makefile"
+grep -q 'PKG_SOURCE_URL:=https://github.com/istoreos/quickstart/releases/download/' "$QS_MK" || {
+  echo "ERROR: quickstart 非作者官方 release 源，终止"; exit 1; }
+QS_HASH=$(grep '^PKG_HASH:=' "$QS_MK" | cut -d= -f2 | tr -d ' \r')
+echo "$QS_HASH" | grep -qE '^[0-9a-f]{64}$' || { echo "ERROR: quickstart PKG_HASH 异常($QS_HASH)"; exit 1; }
+echo "OK: quickstart 官方源 + hash 校验通过"
+
+copy_istore_pkg "$ISTORE_HUB/apps/quickstart/quickstart"         quickstart
+copy_istore_pkg "$ISTORE_HUB/apps/quickstart/luci-app-quickstart" luci-app-quickstart
+rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
+
+echo "=== F7005MV3: Argon 主题（jerrykuku 官方 master 3.2.0）==="
+rm -f package/feeds/luci/luci-theme-argon
+rm -rf package/luci-theme-argon
+git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
+grep -q '^PKG_VERSION:=3.2.0' package/luci-theme-argon/Makefile || echo "WARN: Argon 非 3.2.0，已是更新版本，继续"
+# 清掉 fxfall/luci 自带的旧独立 luci-app-argon-config（3.2.0 已集成进主题本体），
+# 避免 i18n 依赖旧插件导致 defconfig 丢弃/安装报缺依赖。
+for PKG in luci-app-argon-config luci-i18n-argon-config-zh-cn luci-i18n-argon-config-en; do
+  rm -rf "package/feeds/luci/$PKG" 2>/dev/null || :
+  find ./feeds/ -maxdepth 4 -type d -name "$PKG" -exec rm -rf {} + 2>/dev/null || :
+done
+echo "OK: Argon 官方源就位，清掉旧 argon-config 独立包"
+
+echo "=== F7005MV3: OAF（destan19 官方 master）==="
+OAF_DIR="package/OpenAppFilter"
+rm -rf "$OAF_DIR"
+git clone --depth=1 --single-branch --branch master https://github.com/destan19/OpenAppFilter.git "$OAF_DIR"
+echo "OAF commit: $(git -C "$OAF_DIR" rev-parse --short HEAD)"
+# OAF 后端包命名（destan19 官方）：oaf(内核模块) / luci-app-oaf(界面) / appfilter(配置)。
+# 实际 Makefile 名以源码为准，这里只做"存在性"校验。
+for mk in luci-app-oaf/Makefile oaf/Makefile open-app-filter/Makefile; do
+  [ -f "$OAF_DIR/$mk" ] || { echo "ERROR: OAF 官方包缺失 $mk"; exit 1; }
+done
+# 清掉 feeds 里可能重复的 OAF 包（fxfall/luci 自带 luci-app-appfilter，符号冲突）
+for PKG in open-app-filter luci-app-appfilter; do
+  rm -rf "package/feeds/packages/$PKG" "package/feeds/luci/$PKG" 2>/dev/null || :
+  find ./feeds/ -maxdepth 4 -type d -name "$PKG" -exec rm -rf {} + 2>/dev/null || :
+done
+# 首页/家长控制官方原样：不注入 appfilter.lua 重定向（HG/三机型定版同款约定）。
+echo "OK: OAF 官方源就位（destan19），首页/家长控制保持官方原样"
+
+echo "=== F7005MV3: 设 Argon 为默认主题 ==="
+find feeds/luci/collections -type f -name Makefile \
+  -exec sed -i 's/luci-theme-design/luci-theme-argon/g; s/luci-theme-bootstrap/luci-theme-argon/g' {} + 2>/dev/null || :
+grep -rn 'luci-theme' feeds/luci/collections/*/Makefile 2>/dev/null || true
+
+echo "=== F7005MV3: 插件源接入完成 ==="
