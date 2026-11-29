@@ -112,6 +112,21 @@ if [ -f "$APPFILTER_MK" ]; then
     { echo "ERROR: OAF open-app-filter/Makefile -Werror 降级未生效，中止"; exit 1; }
   echo "OK: OAF open-app-filter/Makefile 已将 -Werror=implicit-function-declaration 降级"
 fi
+# ★fix(2026-11-30 第4轮失败): OAF 内核模块用了 NF_IP_PRI_FIRST/LAST/CONNTRACK，
+#   这是 Linux 5.x 以前的 IPv4 netfilter 优先级枚举（nf_ip_hook_priorities）。
+#   Linux 6.12 起内核 uapi/linux/netfilter.h 删掉了该枚举，只剩 NF_IP6_PRI_*
+#   （值完全兼容：FIRST=INT_MIN, CONNTRACK=-200, LAST=INT_MAX），GCC14 报
+#   fwx_client.c:783 error: 'NF_IP_PRI_FIRST' undeclared。
+#   把内核模块源码里全部 NF_IP_PRI_* 映射到 NF_IP6_PRI_*，仅符号替换、数值等价，
+#   不改 OAF 逻辑。用户态 appfilter 源码不含这些常量，无需处理。
+for src in oaf/src/fwx_client.c oaf/src/fwx_main.c; do
+  [ -f "$OAF_DIR/$src" ] || continue
+  sed -i 's/NF_IP_PRI_FIRST/NF_IP6_PRI_FIRST/g; s/NF_IP_PRI_LAST/NF_IP6_PRI_LAST/g; s/NF_IP_PRI_CONNTRACK/NF_IP6_PRI_CONNTRACK/g' "$OAF_DIR/$src"
+  if grep -q 'NF_IP_PRI_' "$OAF_DIR/$src"; then
+    echo "ERROR: OAF $src 仍有未替换的 NF_IP_PRI_*，中止"; exit 1
+  fi
+  echo "OK: OAF $src 已将 NF_IP_PRI_* 映射为 NF_IP6_PRI_*（Linux 6.12+ 内核 API）"
+done
 # OAF 后端包命名（destan19 官方）：oaf(内核模块) / luci-app-oaf(界面) / appfilter(配置)。
 # 实际 Makefile 名以源码为准，这里只做"存在性"校验。
 for mk in luci-app-oaf/Makefile oaf/Makefile open-app-filter/Makefile; do
