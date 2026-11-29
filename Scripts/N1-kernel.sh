@@ -101,7 +101,12 @@ MODDIR="$MODROOT/lib/modules/$KVER"
 cp -f "$OAF_SRC/oaf.ko" "$MODDIR/oaf.ko"
 rm -f "$MODDIR/build" "$MODDIR/source"
 depmod -b "$MODROOT" "$KVER"
-grep -q '^oaf:' "$MODDIR/modules.dep" || { echo "ERROR: oaf.ko 未进入 modules.dep"; exit 1; }
+# 注意：oaf.ko 放在模块根目录（非 kernel/ 子目录），不同 kmod 版本 depmod 写入
+# modules.dep 的 key 可能是 "oaf.ko:" 或 "/oaf.ko:"，旧校验写死 '^oaf:'（无 .ko）
+# 永远匹配不上，导致编译好的 oaf.ko 被误判失败。改为宽松匹配并打印实际行做证据。
+[ -f "$MODDIR/oaf.ko" ] || { echo "ERROR: oaf.ko 未安装到模块目录"; exit 1; }
+grep -qi 'oaf' "$MODDIR/modules.dep" || { echo "ERROR: oaf.ko 未进入 modules.dep"; exit 1; }
+echo "OK      oaf.ko 已进 modules.dep，实际记录: $(grep -i 'oaf' "$MODDIR/modules.dep" | head -3)"
 
 echo "=== N1 内核：从 ophub/kernel 官方同系列包取 uInitrd ==="
 # uInitrd 由 Flippy 官方 initramfs 生成，含 EMMC/btrfs 挂载逻辑，
