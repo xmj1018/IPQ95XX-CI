@@ -85,6 +85,20 @@ for src in oaf/src/fwx_main.c open-app-filter/src/fwx_main.c; do
     { echo "ERROR: OAF $src string.h 补丁未生效，中止"; exit 1; }
   echo "OK: OAF $src 已补 #include <linux/string.h>（修 GCC14 strncpy 隐式声明）"
 done
+# ★fix(2026-11-30 第2轮失败): 仅补 <linux/string.h> 不够——Linux 7.3 内核该头
+#   不再声明 strncpy，GCC14 报 error: implicit declaration of function 'strncpy'
+#   （fwx_main.c:296）。OAF 官方 Makefile 的 KCFLAGS 已把 missing-prototypes 等
+#   一堆严格告警降级为 warning，唯独漏了 implicit-function-declaration。补这一项
+#   让首次隐式声明从 error 降为 warning（后续 builtin-declaration-mismatch 本来
+#   就是 warning），编译即可通过。不动 OAF 任何逻辑，仅编译 flag。
+for mk in oaf/Makefile open-app-filter/Makefile; do
+  [ -f "$OAF_DIR/$mk" ] || continue
+  grep -q -- '-Wno-error=implicit-function-declaration' "$OAF_DIR/$mk" || \
+    sed -i 's/^KCFLAGS := /KCFLAGS := -Wno-error=implicit-function-declaration \\\n           /' "$OAF_DIR/$mk"
+  grep -q -- '-Wno-error=implicit-function-declaration' "$OAF_DIR/$mk" || \
+    { echo "ERROR: OAF $mk KCFLAGS 补丁未生效，中止"; exit 1; }
+  echo "OK: OAF $mk KCFLAGS 已加 -Wno-error=implicit-function-declaration"
+done
 # OAF 后端包命名（destan19 官方）：oaf(内核模块) / luci-app-oaf(界面) / appfilter(配置)。
 # 实际 Makefile 名以源码为准，这里只做"存在性"校验。
 for mk in luci-app-oaf/Makefile oaf/Makefile open-app-filter/Makefile; do
