@@ -98,6 +98,24 @@ done
 # 首页/家长控制官方原样：不注入 appfilter.lua 重定向（HG/三机型定版同款约定）。
 echo "OK: OAF 官方源就位（destan19），首页/家长控制保持官方原样"
 
+echo "=== F7005MV3: 磁盘管理 + 分区扩容（sirpdboy 官方源）==="
+# 磁盘管理 luci-app-diskman 在源码默认全家桶里（固件已带），无需额外接入。
+# 分区扩容 luci-app-partexp 作者是 sirpdboy（官方源），每次 clone 最新。
+PARTEXP_TMP="./package/_partexp-official"
+rm -rf "$PARTEXP_TMP" ./package/luci-app-partexp
+git clone --depth=1 --single-branch --branch main https://github.com/sirpdboy/luci-app-partexp.git "$PARTEXP_TMP"
+PARTEXP_MK="$PARTEXP_TMP/luci-app-partexp/Makefile"
+[ -f "$PARTEXP_MK" ] || { echo "ERROR: partexp 官方包 Makefile 缺失"; exit 1; }
+grep -q '^PKG_NAME:=luci-app-partexp' "$PARTEXP_MK" || { echo "ERROR: partexp 非官方源"; exit 1; }
+grep -q 'block-mount' "$PARTEXP_MK" || { echo "ERROR: partexp 依赖定义异常"; exit 1; }
+cp -af "$PARTEXP_TMP/luci-app-partexp" ./package/luci-app-partexp
+# 中文包 po/zh_Hans 随源码自带，luci.mk 自动生成 luci-i18n-partexp-zh-cn。
+# 清掉 feeds 里可能的同名包，避免符号冲突。
+rm -rf package/feeds/luci/luci-app-partexp package/feeds/packages/luci-app-partexp 2>/dev/null || :
+find ./feeds/ -maxdepth 4 -type d -name luci-app-partexp -exec rm -rf {} + 2>/dev/null || :
+rm -rf "$PARTEXP_TMP"
+echo "OK: partexp 官方源就位（sirpdboy main）"
+
 echo "=== F7005MV3: 设 Argon 为默认主题 ==="
 find feeds/luci/collections -type f -name Makefile \
   -exec sed -i 's/luci-theme-design/luci-theme-argon/g; s/luci-theme-bootstrap/luci-theme-argon/g' {} + 2>/dev/null || :
