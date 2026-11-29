@@ -252,27 +252,9 @@ jobs:
             if ls -d package/feeds/luci/"$dep" >/dev/null 2>&1; then echo "OK      OAF dep: $dep"; else echo "ERROR: OAF 依赖 $dep 不在 luci feed，中止"; exit 1; fi
           done
           echo "OK      OAF 三包 + 依赖全部就位（官方源 destan19/OpenAppFilter）"
-          # ★首页「家长控制」卡片兼容：拆 iStoreOS 25.12.6 官方固件确认，官方 appfilter
-          #   节点是纯重定向(call)+leaf -> 302 到 /admin/services/oaf（地址栏最终显示 oaf，
-          #   服务菜单只高亮 OAF行为管理，无重复项）。destan19 版 OAF 只注册 oaf 节点无此
-          #   重定向，这里按其官方同款实现补上；OAF 本体代码不碰。
-          mkdir -p "$OAF_DIR/luci-app-oaf/luasrc/controller"
-          printf '%s\n' \
-            'module("luci.controller.appfilter", package.seeall)' \
-            '' \
-            'function index()' \
-            '    entry({"admin", "services", "appfilter"}, call("redirect_to_oaf")).leaf = true' \
-            'end' \
-            '' \
-            'function redirect_to_oaf(path, ...)' \
-            '    local newargs = {}' \
-            '    if path ~= nil then' \
-            '        newargs = {path == "user_list" and "users" or path == "user" and "whitelist" or path == "time" and "mac_filter" or path == "advance" and "advanced" or path, ...}' \
-            '    end' \
-            '    luci.http.redirect(luci.dispatcher.build_url("admin", "services", "oaf", unpack(newargs)))' \
-            'end' \
-            > "$OAF_DIR/luci-app-oaf/luasrc/controller/appfilter.lua"
-          echo "OK      家长控制 appfilter 节点=官方纯重定向 -> /admin/services/oaf（无重复菜单项）"
+          # 首页/家长控制卡片：2026-11-29 用户决定全部回归 iStoreOS 官方原样，
+          # 不再注入 appfilter.lua 重定向、不再预置 home-launcher.json 卡片配置。
+          # OAF 三包本体照官方源编译，首页由官方 quickstart 包自行生成，后期可直接官方升级。
           # 依赖校验：两插件的所有依赖必须全部就位，否则 make defconfig 会静默丢弃
           for p in luci-app-partexp luci-app-diskman fdisk block-mount bc blkid parted btrfs-progs losetup resize2fs e2fsprogs f2fs-tools kmod-loop lsblk ucode smartmontools wipefs dosfstools exfat-fsck exfat-mkfs swap-utils xfs-mkfs kmod-fs-exfat kmod-fs-f2fs kmod-fs-vfat kmod-fs-xfs; do
             if ls -d package/feeds/*/"$p" >/dev/null 2>&1; then echo "OK      $p"; else echo "MISSING $p"; fi
@@ -324,28 +306,9 @@ jobs:
             echo "ERROR: mac80211.uc 缺 CT/CU SSID 拆分或密码/板型读取，中止"; exit 1; }
           echo "OK      mac80211.uc overlay 就位: CT=HG5585F-2.4G/-5G, CU=HG5585F-CU-2.4G/-5G, psk2+ccmp/buzhidao625896, 无线开启"
 
-          # ★家长控制：overlay 把 appfilter.lua 官方同款纯重定向 controller 写进固件。
-          #   拆 iStoreOS 25.12.6 官方实现：appfilter=call(redirect_to_oaf)+leaf -> 302 到
-          #   /admin/services/oaf；地址栏显示 oaf，服务菜单无重复「家长控制」项。
-          APPFILTER="wrt/files/usr/lib/lua/luci/controller/appfilter.lua"
-          grep -q 'luci.controller.appfilter' "$APPFILTER" && \
-            grep -q 'call("redirect_to_oaf")' "$APPFILTER" && \
-            grep -q 'luci.http.redirect' "$APPFILTER" && \
-            grep -q '"admin", "services", "oaf"' "$APPFILTER" || {
-            echo "ERROR: 家长控制 appfilter.lua 官方重定向实现缺失，中止"; exit 1; }
-          echo "OK      家长控制 appfilter=官方纯重定向 -> oaf（服务菜单无重复项）"
-
-          # ★首页导航：favorites 必须含那排快捷卡片（网络向导/局域网设备/网络测速/
-          #   家长控制/应用商店/文件管理），否则首页顶部那排全不显示。
-          # 0.18.0 官方无 store 卡片 id；应用商店走官方 user-link 自定义入口，
-          # 链接 id 必须 user-link:store，且 links 数组里要有同名条目。
-          LAUNCHER="wrt/files/etc/quickstart/home-launcher.json"
-          for cid in network devices fastnet oaf user-link:store files; do
-            grep -q "\"$cid\"" "$LAUNCHER" || {
-              echo "ERROR: 首页 favorites 缺卡片 $cid，中止"; exit 1; }
-          done
-          python3 -c "import json,re,sys; d=json.load(open(sys.argv[1])); fav=d['value']['favorites']; links={l['id']:l for l in d['value']['links']}; assert 'user-link:store' in fav, 'favorites 缺 user-link:store'; l=links.get('user-link:store'); assert l and re.match(r'^http://192\.168\.1\.1/cgi-bin/luci/admin/store/pages/store$', l['url']), '应用商店链接 URL 必须是官方默认 192.168.1.1'; assert l['glyph'] in ('globe','folder','layers','network','shield','download','terminal','grid'), '应用商店 glyph 非法'; assert len(fav)<=24 and len(links)<=64, '超出官方上限'" "$LAUNCHER" || { echo "ERROR: home-launcher.json 校验失败，中止"; exit 1; }
-          echo "OK      首页导航卡片就位: network/devices/fastnet/oaf/应用商店(user-link)/files"
+          # 首页 / 家长控制卡片：2026-11-29 用户决定全部回归 iStoreOS 官方原样，
+          # 不预置 home-launcher.json、不注入 appfilter.lua 重定向，由官方包自行生成，
+          # 后期可直接用官方包升级。故此处不再有任何首页卡片 / appfilter 的 overlay 与硬校验。
 
           # ★根治 apk update 报 7 个 404 源错误：
           # base-files 的 Makefile 会把 distfeeds.list 打包进 base-files IPK，
