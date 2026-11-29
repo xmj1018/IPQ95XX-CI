@@ -159,11 +159,18 @@ rm -rf "$WORK/kernel-out" && mkdir -p "$WORK/kernel-out/boot" "$WORK/kernel-out/
 cp -f arch/arm64/boot/Image "$WORK/kernel-out/boot/vmlinuz-$KVER"
 cp -f "$OFF_UINITRD" "$WORK/kernel-out/boot/uInitrd-$KVER"
 cp -af "$MODDIR" "$WORK/kernel-out/modules/$KVER"
-tar -czf "$KPKG/boot-$KVER.tar.gz" -C "$WORK/kernel-out/boot" "vmlinuz-$KVER" "uInitrd-$KVER"
-tar -czf "$KPKG/modules-$KVER.tar.gz" -C "$WORK/kernel-out/modules" "$KVER"
+# ★属主写死 root:root（2026-11-29 fix）：packit 用 sudo 在 vfat boot 分区里
+#   `tar xzf` 解包，GNU tar 以 root 运行默认恢复归档属主；runner 创建的文件属主是
+#   uid 1001，vfat 不支持 chown → "Cannot change ownership to uid 1001 ... Operation not permitted"，
+#   打包步骤必挂。归档属主写成 0:0 后 chown 到 root 被允许，boot 分区解包通过。
+tar -czf "$KPKG/boot-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
+  -C "$WORK/kernel-out/boot" "vmlinuz-$KVER" "uInitrd-$KVER"
+tar -czf "$KPKG/modules-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
+  -C "$WORK/kernel-out/modules" "$KVER"
 DTB_LIST=$(find arch/arm64/boot/dts/amlogic -maxdepth 1 -name '*.dtb' -printf '%f ')
 [ -n "$DTB_LIST" ] || { echo "ERROR: 未编出 Amlogic dtb"; exit 1; }
-tar -czf "$KPKG/dtb-amlogic-$KVER.tar.gz" -C arch/arm64/boot/dts/amlogic $DTB_LIST
+tar -czf "$KPKG/dtb-amlogic-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
+  -C arch/arm64/boot/dts/amlogic $DTB_LIST
 
 if [ -n "${GITHUB_ENV:-}" ]; then
   echo "KERNEL_VERSION=$KVER" >> "$GITHUB_ENV"
