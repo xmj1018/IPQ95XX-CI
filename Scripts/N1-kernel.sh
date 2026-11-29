@@ -111,32 +111,48 @@ echo "OK      oaf.ko 已进 modules.dep，实际记录: $(grep -i 'oaf' "$MODDIR
 echo "=== N1 内核：从 ophub/kernel 官方同系列包取 uInitrd ==="
 # uInitrd 由 Flippy 官方 initramfs 生成，含 EMMC/btrfs 挂载逻辑，
 # 自编内核复用它即可；vmlinuz/dtb 用我们刚编的（带 BTF + OAF）。
-OFF_VER=$(curl -fsSL \
-  -H 'Accept: application/vnd.github+json' \
-  "https://api.github.com/repos/ophub/kernel/releases" | \
-  python3 - <<'PY'
-import json, sys
-d = json.load(sys.stdin)
+# 修复 2026-11-29：原写法 `curl | python3 - <<'PY'` 让管道与 heredoc 抢 stdin，
+#   json.load(sys.stdin) 读到空串必报 JSONDecodeError（curl: 23），编译必挂。
+#   改为 curl 先落文件再解析；并按数值排序优先取 6.12 系列（与自编 6.12 内核同系列，
+#   否则字符串排序会把 '6.6.x' 误当成最大版本）。
+REL_JSON="$WORK/ophub-kernel-releases.json"
+curl -fsSL -H 'Accept: application/vnd.github+json' \
+  "https://api.github.com/repos/ophub/kernel/releases" -o "$REL_JSON" || {
+  echo "ERROR: 拉取 ophub/kernel releases 失败"; exit 1; }
+[ -s "$REL_JSON" ] || { echo "ERROR: ophub/kernel releases 返回空"; exit 1; }
+OFF_VER=$(python3 -c '
+import json,sys
+d=json.load(open(sys.argv[1]))
+if not isinstance(d,list): raise SystemExit("releases 非数组")
+def key(v):
+    try: return tuple(int(x) for x in v.split("."))
+    except: return (0,)
 for r in d:
-    if r.get("tag_name") == "kernel_flippy":
-        vs = [a["name"][:-7] for a in r.get("assets", [])
-              if a["name"].endswith(".tar.gz") and a["name"][:1].isdigit()]
-        if vs:
-            print(sorted(vs)[-1])
-        break
-PY
-)
+    if r.get("tag_name")=="kernel_flippy":
+        vs=[a["name"][:-7] for a in r.get("assets",[])
+            if a["name"].endswith(".tar.gz") and a["name"][:1].isdigit()]
+        v612=[v for v in vs if v.startswith("6.12.")]
+        pool=v612 or vs
+        if pool:
+            print(sorted(pool,key=key)[-1]); break
+' "$REL_JSON")
 [ -n "$OFF_VER" ] || { echo "ERROR: 查不到 ophub/kernel 官方 6.12 内核版本"; exit 1; }
+echo "官方 uInitrd 版本: $OFF_VER（自编内核 $KVER）"
 OFF_TGZ="$WORK/official-kernel-$OFF_VER.tar.gz"
-curl -fsSL "https://github.com/ophub/kernel/releases/download/kernel_flippy/$OFF_VER.tar.gz" -o "$OFF_TGZ"
+curl -fsSL "https://github.com/ophub/kernel/releases/download/kernel_flippy/$OFF_VER.tar.gz" -o "$OFF_TGZ" || {
+  echo "ERROR: 下载官方 kernel tar.gz 失败: $OFF_VER"; exit 1; }
 rm -rf "$WORK/official-kernel" && mkdir -p "$WORK/official-kernel"
 tar -xzf "$OFF_TGZ" -C "$WORK/official-kernel"
-OFF_BOOT=$(find "$WORK/official-kernel" -name "boot-$OFF_VER.tar.gz" | head -1)
-[ -n "$OFF_BOOT" ] || { echo "ERROR: 官方内核包里没有 boot-$OFF_VER.tar.gz"; exit 1; }
+# 官方文件名带后缀（如 boot-6.12.119-flippy-95+o.tar.gz / uInitrd-6.12.119-flippy-95+o），
+# 不是精确的 boot-$OFF_VER.tar.gz；改用前缀模糊匹配，避免精确名找不到而中止。
+OFF_BOOT=$(find "$WORK/official-kernel" -name "boot-$OFF_VER*.tar.gz" | head -1)
+[ -n "$OFF_BOOT" ] || { echo "ERROR: 官方内核包里没有 boot-$OFF_VER*.tar.gz"; exit 1; }
+echo "官方 boot 包: $(basename "$OFF_BOOT")"
 rm -rf "$WORK/official-boot" && mkdir -p "$WORK/official-boot"
 tar -xzf "$OFF_BOOT" -C "$WORK/official-boot"
-OFF_UINITRD=$(find "$WORK/official-boot" -name "uInitrd-$OFF_VER" | head -1)
-[ -n "$OFF_UINITRD" ] || { echo "ERROR: 官方 boot 包里没有 uInitrd-$OFF_VER"; exit 1; }
+OFF_UINITRD=$(find "$WORK/official-boot" -name "uInitrd-$OFF_VER*" -type f | head -1)
+[ -n "$OFF_UINITRD" ] || { echo "ERROR: 官方 boot 包里没有 uInitrd-$OFF_VER*"; exit 1; }
+echo "官方 uInitrd: $(basename "$OFF_UINITRD")"
 
 echo "=== N1 内核：生成 packit 所需三个 tarball ==="
 rm -rf "$WORK/kernel-out" && mkdir -p "$WORK/kernel-out/boot" "$WORK/kernel-out/modules"
