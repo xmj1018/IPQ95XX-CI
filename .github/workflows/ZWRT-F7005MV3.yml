@@ -76,12 +76,15 @@ jobs:
           echo "=== 关键包校验 ==="
           for p in TARGET_zte_zx279133_DEVICE_zte_f7005mv3 PACKAGE_luci-app-honk \
                    PACKAGE_luci-theme-argon PACKAGE_luci-app-oaf PACKAGE_kmod-oaf \
-                   PACKAGE_quickstart PACKAGE_luci-app-quickstart; do
+                   PACKAGE_appfilter PACKAGE_quickstart PACKAGE_luci-app-quickstart \
+                   KERNEL_DEBUG_INFO_BTF PACKAGE_kmod-sched-bpf PACKAGE_kmod-nft-queue \
+                   PACKAGE_v2ray-geoip PACKAGE_v2ray-geosite PACKAGE_sqlite3-cli; do
             grep -q "^CONFIG_${p}=y" .config && echo "  OK  $p" || echo "  MISS $p"
           done
-          # 致命缺失直接中止（目标机型 + 四套核心必须选上）
+          # 致命缺失直接中止（目标机型 + 四套核心 + honk 的 BTF + OAF 服务主程序必须选上）
           for p in TARGET_zte_zx279133_DEVICE_zte_f7005mv3 PACKAGE_luci-theme-argon \
-                   PACKAGE_quickstart PACKAGE_luci-app-oaf; do
+                   PACKAGE_quickstart PACKAGE_luci-app-oaf PACKAGE_appfilter \
+                   PACKAGE_luci-app-honk KERNEL_DEBUG_INFO_BTF; do
             grep -q "^CONFIG_${p}=y" .config || { echo "ERROR: 必需包 $p 未选中，中止"; exit 1; }
           done
 

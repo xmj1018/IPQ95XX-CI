@@ -71,6 +71,20 @@ OAF_DIR="package/OpenAppFilter"
 rm -rf "$OAF_DIR"
 git clone --depth=1 --single-branch --branch master https://github.com/destan19/OpenAppFilter.git "$OAF_DIR"
 echo "OAF commit: $(git -C "$OAF_DIR" rev-parse --short HEAD)"
+# ★fix(2026-11-30): OAF 内核模块在 Linux 7.3 + GCC 14 上编译失败——
+#   oaf/src/fwx_main.c 用了 strncpy()/strncmp() 但没有任何 <linux/string.h> 或
+#   <string.h> include，GCC 14 把隐式函数声明当 error（fwx_main.c:295 error:
+#   implicit declaration of function 'strncpy'）。补一行 include 即可，不改 OAF 逻辑。
+#   上游源码原样保留（每次 clone 最新），补丁在 clone 后打。
+for src in oaf/src/fwx_main.c open-app-filter/src/fwx_main.c; do
+  [ -f "$OAF_DIR/$src" ] || continue
+  grep -q '#include <linux/string.h>' "$OAF_DIR/$src" || \
+    sed -i '0,/^#include /{/^#include /i #include <linux/string.h>
+}' "$OAF_DIR/$src"
+  grep -q '#include <linux/string.h>' "$OAF_DIR/$src" || \
+    { echo "ERROR: OAF $src string.h 补丁未生效，中止"; exit 1; }
+  echo "OK: OAF $src 已补 #include <linux/string.h>（修 GCC14 strncpy 隐式声明）"
+done
 # OAF 后端包命名（destan19 官方）：oaf(内核模块) / luci-app-oaf(界面) / appfilter(配置)。
 # 实际 Makefile 名以源码为准，这里只做"存在性"校验。
 for mk in luci-app-oaf/Makefile oaf/Makefile open-app-filter/Makefile; do
