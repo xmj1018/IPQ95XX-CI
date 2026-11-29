@@ -127,6 +127,46 @@ for src in oaf/src/fwx_client.c oaf/src/fwx_main.c; do
   fi
   echo "OK: OAF $src 已将 NF_IP_PRI_* 映射为 NF_IP6_PRI_*（Linux 6.12+ 内核 API）"
 done
+# ★fix(2026-11-30 第5轮失败): modpost: oaf.ko: symbol 'strncpy' undefined!
+#   Linux 6.x arm64 内核把 strncpy 从导出符号改成架构内联（__HAVE_ARCH_STRNCPY），
+#   头文件里的 extern 声明被守卫跳过 → OAF 直接调用变成未解析外部符号，modpost 拒绝。
+#   之前 -Wno-error=implicit-function-declaration 只掩盖了编译 error，链接期仍炸。
+#   正解：给用到 strncpy 的 3 个内核源码文件各注入一个自包含 static inline 实现
+#   （不依赖任何内核导出符号），把 strncpy( 调用改成 oaf_strncpy(。OAF 所有调用
+#   都是 strncpy(dest,src,n) 语句、不用返回值，inline 语义完全等价（拷贝 n 字节，
+#   src 短则补零）。用户态 appfilter 已 include <string.h>、是 libc strncpy，不动。
+python3 - "$OAF_DIR" <<'PYEOF'
+import re, sys, os
+oaf_dir = sys.argv[1]
+helper = (
+    "/* OAF local strncpy: Linux 6.x arm64 no longer exports strncpy symbol; "
+    "header skips the extern decl under __HAVE_ARCH_STRNCPY. "
+    "Self-contained inline, byte-for-byte equivalent to libc strncpy, no kernel symbol dependency. */\n"
+    "static inline char *oaf_strncpy(char *dest, const char *src, unsigned long n)\n"
+    "{\n"
+    "\tchar *d = dest;\n"
+    "\tconst char *s = src;\n"
+    "\twhile (n && (*d++ = *s++)) n--;\n"
+    "\twhile (n--) *d++ = 0;\n"
+    "\treturn dest;\n"
+    "}\n"
+)
+for f in ("oaf/src/fwx_main.c", "oaf/src/fwx_client_fs.c", "oaf/src/fwx_utils.c"):
+    p = os.path.join(oaf_dir, f)
+    if not os.path.isfile(p):
+        continue
+    t = open(p, encoding="utf-8").read()
+    if "static inline char *oaf_strncpy" not in t:
+        # 插到第一个 #include 之前，保留 SPDX/版权注释块在最前
+        m = re.search(r"^#include ", t, re.M)
+        pos = m.start() if m else 0
+        t = t[:pos] + helper + t[pos:]
+    t = re.sub(r"(?<![A-Za-z0-9_])strncpy\(", "oaf_strncpy(", t)
+    open(p, "w", encoding="utf-8").write(t)
+    assert "static inline char *oaf_strncpy" in t, f"helper 注入失败: {f}"
+    assert not re.search(r"(?<![A-Za-z0-9_])strncpy\(", t), f"仍有原生 strncpy 调用: {f}"
+    print(f"OK: OAF {f} 已注入 oaf_strncpy inline 并替换全部调用")
+PYEOF
 # OAF 后端包命名（destan19 官方）：oaf(内核模块) / luci-app-oaf(界面) / appfilter(配置)。
 # 实际 Makefile 名以源码为准，这里只做"存在性"校验。
 for mk in luci-app-oaf/Makefile oaf/Makefile open-app-filter/Makefile; do
