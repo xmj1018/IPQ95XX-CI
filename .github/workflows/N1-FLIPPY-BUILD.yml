@@ -121,6 +121,10 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE/n1-rootfs.tar.gz"
 
       - name: Build Flippy kernel with BTF and OAF module
+        env:
+          # 传给 N1-kernel.sh：查 ophub/kernel releases 时用 Bearer 认证，
+          # 规避 Actions 共享 runner 匿名 API 限流 403（5000/h vs 60/h）。
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           bash Scripts/N1-kernel.sh "$GITHUB_WORKSPACE/kernel-work" "$GITHUB_WORKSPACE/kernel-pkg"
           ls -lh "$GITHUB_WORKSPACE/kernel-pkg"

@@ -116,7 +116,15 @@ echo "=== N1 内核：从 ophub/kernel 官方同系列包取 uInitrd ==="
 #   改为 curl 先落文件再解析；并按数值排序优先取 6.12 系列（与自编 6.12 内核同系列，
 #   否则字符串排序会把 '6.6.x' 误当成最大版本）。
 REL_JSON="$WORK/ophub-kernel-releases.json"
-curl -fsSL -H 'Accept: application/vnd.github+json' \
+# 修复 2026-11-29（run 46248435938 403）：GitHub Actions 共享 runner 出口 IP 匿名请求
+#   api.github.com 限额仅 60 次/小时，撞上限流就返 403（curl 22）。用 Actions 自带
+#   GITHUB_TOKEN 认证可提到 5000 次/小时；再加 User-Agent 与重试兜底，彻底消除 403。
+API_HDRS=(-H 'Accept: application/vnd.github+json' -H 'User-Agent: N1-CI-kernel-build')
+if [ -n "${GITHUB_TOKEN:-}" ]; then
+  API_HDRS+=(-H "Authorization: Bearer $GITHUB_TOKEN")
+fi
+curl --retry 3 --retry-delay 2 --retry-all-errors -fsSL \
+  "${API_HDRS[@]}" \
   "https://api.github.com/repos/ophub/kernel/releases" -o "$REL_JSON" || {
   echo "ERROR: 拉取 ophub/kernel releases 失败"; exit 1; }
 [ -s "$REL_JSON" ] || { echo "ERROR: ophub/kernel releases 返回空"; exit 1; }
