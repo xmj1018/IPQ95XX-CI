@@ -6,26 +6,10 @@ UPDATE_PACKAGE "luci-app-honk" "kenzok8/openwrt-honk" "main" "pkg"
 UPDATE_PACKAGE "v2ray-geodata" "kenzok8/small" "master" "" "v2ray-geoip v2ray-geosite"
 UPDATE_PACKAGE "open-app-filter" "destan19/OpenAppFilter" "master" "" "luci-app-appfilter oaf open-app-filter"
 
-# 首页「家长控制」卡片兼容：iStoreOS 官方首页（含 0.18.0）点家长控制跳
-# /cgi-bin/luci/admin/services/appfilter；destan19 版 OAF 注册的菜单却是
-# /admin/services/oaf，路径对不上导致 404。官网固件用 openwrt/luci 版 luci-app-oaf
-# （菜单本就是 appfilter），这里按用户要求用 destan19 作者源，只加一个路径别名
-# 转发到 OAF 面板，OAF 本体代码不碰，效果与官网一致。
-OAF_MENU_DIR="./package/OpenAppFilter/luci-app-oaf/luasrc/controller"
-if [ -d "$OAF_MENU_DIR" ]; then
-  cat > "$OAF_MENU_DIR/appfilter.lua" <<'LUA'
-module("luci.controller.appfilter", package.seeall)
-
-function index()
-    entry({"admin", "services", "appfilter"},
-          alias("admin", "services", "oaf", "dashboard"),
-          _("Parental Control"), 20).dependent = true
-end
-LUA
-  echo "OK: 家长控制路径别名 appfilter -> oaf/dashboard（修官网首页卡片 404）"
-else
-  echo "WARN: 未找到 OAF controller 目录（$OAF_MENU_DIR），家长控制别名跳过"
-fi
+# 首页 / 家长控制卡片：2026-11-29 用户决定全部回归 iStoreOS 官方原样，
+# 不再注入 appfilter.lua 别名 / 重定向，也不预置 home-launcher.json 卡片配置。
+# OAF 三包本体照官方源(destan19/OpenAppFilter)编译，首页由官方 quickstart
+# 包自行生成，后期可直接用官方包升级（与 HG5585F 定版 be0e00b 完全一致）。
 
 # ── iStoreOS 系列包：从项目作者官方源拉取（2026-11-26 按用户要求改） ──
 # 源头是 istoreos（iStoreOS 团队），不再用 kenzok8/openwrt-packages 这个中间打包仓。
