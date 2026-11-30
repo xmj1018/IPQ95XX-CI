@@ -175,8 +175,22 @@ grep -q '^ifndef CONFIG_CC_HAS_MIN_FUNCTION_ALIGNMENT$' "$HDR_DIR/Makefile" || {
   echo "ERROR: GCC 函数对齐兼容补丁未生效"; exit 1; }
 echo "OK: header Makefile 函数对齐选项已切 GCC13 兼容分支(-falign-functions)"
 CROSS="aarch64-linux-gnu-"
+
+# ★fix(2026-11-30 run 46427440224): 官方 header 包内 scripts/basic/fixdep、
+#   scripts/mod/modpost 是预编译 host 工具二进制（交叉编译产物），在 x86_64
+#   runner 上执行报 "/bin/sh: scripts/basic/fixdep: Exec format error" → oaf.ko
+#   外编失败。host 工具与 CROSS_COMPILE 架构无关，删掉后用 runner 本机 gcc 重建。
+find "$HDR_DIR/scripts" -type f \( -name 'fixdep' -o -name 'fixdep.o' \
+  -o -name 'modpost' -o -name 'modpost.o' \) -delete
+make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
+  scripts/basic/fixdep scripts/mod/modpost
+[ -x "$HDR_DIR/scripts/basic/fixdep" ] || { echo "ERROR: fixdep 本机重建失败"; exit 1; }
+[ -x "$HDR_DIR/scripts/mod/modpost" ] || { echo "ERROR: modpost 本机重建失败"; exit 1; }
+echo "OK: host 工具(fixdep/modpost)已用本机 gcc 重建"
+file "$HDR_DIR/scripts/basic/fixdep" "$HDR_DIR/scripts/mod/modpost" || true
+
 KCFLAGS="-Wno-error=missing-prototypes -Wno-error=strict-prototypes -Wno-error=missing-declarations -Wno-error=unused-variable -Wno-error=declaration-after-statement -Wno-error=implicit-fallthrough -Wno-error=missing-braces -Wno-error=parentheses -Wno-error=format -Wno-error=implicit-function-declaration -Wno-frame-larger-than"
-make -C "$HDR_DIR" M="$OAF_SRC" ARCH=arm64 CROSS_COMPILE="$CROSS" KCFLAGS="$KCFLAGS" modules
+make -C "$HDR_DIR" M="$OAF_SRC" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ KCFLAGS="$KCFLAGS" modules
 [ -f "$OAF_SRC/oaf.ko" ] || { echo "ERROR: OAF oaf.ko 外编未产出"; exit 1; }
 echo "OK: oaf.ko 外编成功"
 
