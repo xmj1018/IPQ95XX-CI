@@ -195,6 +195,23 @@ while IFS= read -r -d '' f; do
 done < <(find "$HDR_DIR/scripts" -type f -print0)
 echo "已删除 scripts/ 下 $HOST_PRODUCT_DELETED 个预编译产物(ELF/.o/.a/.so)"
 
+# ★fix(2026-12-01 run 46473859741): 上面的清理用 `file|grep ELF` 判断，CI 上
+#   疑似把若干 .c 源码也误判删掉 → make 报 `No rule to make target
+#   'scripts/mod/mk_elfconfig.c'`。这里做源码自愈：凡 scripts/ 下的 .c/.h/.S/Makefile
+#   源码缺失，直接从官方 header tar 原样补回（只解源码，不碰任何预编译产物）。
+RESTORED=0
+while IFS= read -r src; do
+  case "$src" in
+    *.c|*.h|*.S|*/Makefile)
+      rel="${src#./}"
+      [ -f "$HDR_DIR/$rel" ] && continue
+      tar -xzf "$OFF_HEAD" -C "$HDR_DIR" "$src" 2>/dev/null && RESTORED=$((RESTORED+1))
+      ;;
+  esac
+done < <(tar -tzf "$OFF_HEAD" | grep -E '^\./scripts/.*\.(c|h|S)$|^\./scripts/.*/Makefile$')
+echo "源码自愈：从官方 header 补回 $RESTORED 个 scripts/ 源码文件"
+[ -f "$HDR_DIR/scripts/mod/mk_elfconfig.c" ] || { echo "ERROR: mk_elfconfig.c 自愈失败"; exit 1; }
+
 # ★fix(run 46438596970): 官方 header 是精简包，无 Kconfig 体系（顶层无 Kconfig，
 #   auto.conf.cmd 依赖的几十个 Kconfig 文件都不存在），但 include/config/auto.conf
 #   与 include/generated/autoconf.h 是现成完整的。Makefile:789 规则是
