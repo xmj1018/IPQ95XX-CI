@@ -10,6 +10,22 @@ set -euo pipefail
 OWRT_ROOT="${1:?usage: ZWRT-plugins.sh <zwrt-root>}"
 cd "$OWRT_ROOT"
 
+echo "=== F7005MV3: 修复 apk 软件源（vsean 302 跳板间歇截断）==="
+# ZWRT 官方 99-default-settings-chinese 把 apk 源从 downloads.immortalwrt.org
+# 改成 https://mirrors.vsean.net/openwrt；该地址会 302 跳到南大镜像，跳板偶发
+# 截断导致 apk update 报 "unexpected end of file"（用户真机实测）。改用官方
+# 直连 downloads.immortalwrt.org（无跳转、探活 200），仅改这一处默认值，不碰其它设置。
+UCI_DEF="package/emortal/default-settings/files/99-default-settings-chinese"
+if [ -f "$UCI_DEF" ]; then
+  sed -i 's#https://mirrors.vsean.net/openwrt#https://downloads.immortalwrt.org#g' "$UCI_DEF"
+  if grep -q 'mirrors.vsean.net' "$UCI_DEF"; then
+    echo "ERROR: 软件源 vsean 镜像仍残留，中止"; exit 1
+  fi
+  echo "OK: apk 源改为官方直连 downloads.immortalwrt.org（去掉 vsean 302 跳板）"
+else
+  echo "WARN: 未找到 $UCI_DEF，跳过软件源修复（上游结构可能已变，需人工复核）"
+fi
+
 echo "=== F7005MV3: 安装插件 feed（作者官方源）==="
 # honk 的 OpenWrt 集成包原作者就是 kenzok8（核心 daeuniverse/honk、Web Zakkaus/doona），
 # 非中间打包仓（已核实，与 HG5585F/N1 同款源）。
