@@ -176,18 +176,30 @@ grep -q '^ifndef CONFIG_CC_HAS_MIN_FUNCTION_ALIGNMENT$' "$HDR_DIR/Makefile" || {
 echo "OK: header Makefile 函数对齐选项已切 GCC13 兼容分支(-falign-functions)"
 CROSS="aarch64-linux-gnu-"
 
-# ★fix(2026-11-30 run 46427440224): 官方 header 包内 scripts/basic/fixdep、
-#   scripts/mod/modpost 是预编译 host 工具二进制（交叉编译产物），在 x86_64
-#   runner 上执行报 "/bin/sh: scripts/basic/fixdep: Exec format error" → oaf.ko
-#   外编失败。host 工具与 CROSS_COMPILE 架构无关，删掉后用 runner 本机 gcc 重建。
-find "$HDR_DIR/scripts" -type f \( -name 'fixdep' -o -name 'fixdep.o' \
-  -o -name 'modpost' -o -name 'modpost.o' \) -delete
+# ★fix(2026-11-30 run 46433058404): 官方 header 包内 scripts/ 下所有 host 工具
+#   （fixdep / modpost / kconfig/conf / mconf / dtc 等）都是交叉编译的 aarch64
+#   二进制，x86_64 runner 执行依次报 "Exec format error" /
+#   "cannot open .../ld-linux-aarch64.so.1"。host 工具与 CROSS_COMPILE 架构无关，
+#   一次性删除全部 aarch64 可执行文件，用本机 gcc 经内核标准 `make scripts` 重建，
+#   避免逐个挤牙膏（run 46427440224 只修了 fixdep/modpost，下一个 conf 又挂）。
+HOST_TOOL_DELETED=0
+while IFS= read -r -d '' f; do
+  if file "$f" 2>/dev/null | grep -qiE 'aarch64|ARM aarch64'; then
+    echo "删预编译 host 工具: ${f#"$HDR_DIR"/}"
+    rm -f "$f" "${f}.o"
+    HOST_TOOL_DELETED=$((HOST_TOOL_DELETED + 1))
+  fi
+done < <(find "$HDR_DIR/scripts" -type f -perm -u+x -print0)
+echo "已删除 $HOST_TOOL_DELETED 个预编译 aarch64 host 工具"
 make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
-  scripts/basic/fixdep scripts/mod/modpost
-[ -x "$HDR_DIR/scripts/basic/fixdep" ] || { echo "ERROR: fixdep 本机重建失败"; exit 1; }
-[ -x "$HDR_DIR/scripts/mod/modpost" ] || { echo "ERROR: modpost 本机重建失败"; exit 1; }
-echo "OK: host 工具(fixdep/modpost)已用本机 gcc 重建"
-file "$HDR_DIR/scripts/basic/fixdep" "$HDR_DIR/scripts/mod/modpost" || true
+  scripts scripts/kconfig/conf
+for t in scripts/basic/fixdep scripts/mod/modpost scripts/kconfig/conf; do
+  [ -x "$HDR_DIR/$t" ] || { echo "ERROR: $t 本机重建失败"; exit 1; }
+  file "$HDR_DIR/$t" | grep -qiE 'x86-64|ELF 64-bit.*x86' || \
+    { echo "ERROR: $t 非本机架构，重建未生效"; file "$HDR_DIR/$t"; exit 1; }
+done
+echo "OK: host 工具(fixdep/modpost/kconfig-conf 等)已用本机 gcc 重建为 x86-64"
+file "$HDR_DIR/scripts/basic/fixdep" "$HDR_DIR/scripts/mod/modpost" "$HDR_DIR/scripts/kconfig/conf" || true
 
 KCFLAGS="-Wno-error=missing-prototypes -Wno-error=strict-prototypes -Wno-error=missing-declarations -Wno-error=unused-variable -Wno-error=declaration-after-statement -Wno-error=implicit-fallthrough -Wno-error=missing-braces -Wno-error=parentheses -Wno-error=format -Wno-error=implicit-function-declaration -Wno-frame-larger-than"
 make -C "$HDR_DIR" M="$OAF_SRC" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ KCFLAGS="$KCFLAGS" modules
