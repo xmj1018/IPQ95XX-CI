@@ -90,7 +90,25 @@ jobs:
                    PACKAGE_luci-app-istorex PACKAGE_luci-app-oaf PACKAGE_appfilter \
                    PACKAGE_luci-app-honk KERNEL_DEBUG_INFO_BTF \
                    PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp; do
-            grep -q "^CONFIG_${p}=y" .config || { echo "ERROR: 必需包 $p 未选中，中止"; exit 1; }
+            if ! grep -q "^CONFIG_${p}=y" .config; then
+              echo "ERROR: 必需包 $p 未选中，中止"
+              echo "===== DIAG 1: .config 里 iStoreOS 相关行 ====="
+              grep -iE "quickstart|istorex|luci-app-store|luci-lib-taskd|taskd|mount-utils|libuci-lua|CONFIG_PACKAGE_tar|CONFIG_PACKAGE_curl" .config || true
+              echo "===== DIAG 2: Kconfig 符号定义与依赖 ====="
+              for sp in luci-app-quickstart luci-app-store luci-app-istorex luci-lib-taskd taskd; do
+                echo "--- config PACKAGE_$sp ---"
+                grep -A10 "^config PACKAGE_${sp}$" tmp/.config-package.in || echo "(无此 Kconfig 符号)"
+              done
+              echo "===== DIAG 3: 源码包目录是否存在 ====="
+              ls -ld package/luci-app-quickstart package/luci-app-store package/luci-app-istorex \
+                      package/luci-lib-taskd package/taskd 2>&1 || true
+              echo "===== DIAG 4: 各包 LUCI_DEPENDS ====="
+              for mk in package/luci-app-quickstart/Makefile package/luci-app-store/Makefile \
+                        package/luci-app-istorex/Makefile package/luci-lib-taskd/Makefile; do
+                echo "--- $mk ---"; grep -nE "LUCI_DEPENDS|LUCI_EXTRA_DEPENDS|DEPENDS" "$mk" 2>&1 || true
+              done
+              exit 1
+            fi
           done
 
       - name: Build firmware
