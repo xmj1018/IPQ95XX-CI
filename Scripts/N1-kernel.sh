@@ -227,23 +227,22 @@ for gen in include/config/auto.conf include/config/auto.conf.cmd \
 done
 echo "OK: 配置生成文件 mtime 已刷新，跳过 syncconfig（官方精简 header 无 Kconfig）"
 
+# ★fix(run 46441498071): 不能用宽泛的 `make scripts`——它会连带编译 selinux/
+#   genheaders、dtc 等外编 oaf.ko 根本用不到的 host 工具；官方精简包里
+#   scripts/selinux/genheaders/ 缺 classmap.h → "fatal error: classmap.h: No such
+#   file"。只精确重建外编 M=oaf modules 真正调用的 host 工具：
+#   fixdep(编译 .o) + modpost/mk_elfconfig(.ko 后处理)。不碰 selinux/dtc/kconfig。
 make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
   AR=ar PYTHON3=python3 \
-  scripts scripts/kconfig/conf
-# 自检：重建后 scripts/ 下不允许残留任何 aarch64 ELF
-LEFT=$(find "$HDR_DIR/scripts" -type f -print0 | while IFS= read -r -d '' f; do
-  file "$f" 2>/dev/null | grep -qiE 'ELF.*aarch64|ELF.*ARM aarch64' && echo "$f"
-done)
-if [ -n "$LEFT" ]; then
-  echo "ERROR: scripts/ 仍有 aarch64 ELF 残留，中止:"; echo "$LEFT"; exit 1
-fi
-for t in scripts/basic/fixdep scripts/mod/modpost scripts/kconfig/conf; do
+  scripts/basic/fixdep scripts/mod/modpost scripts/mod/mk_elfconfig
+# 自检：外编真正会执行的 host 工具必须是 x86-64（selinux/dtc/conf 已全删且不会被调用）
+for t in scripts/basic/fixdep scripts/mod/modpost scripts/mod/mk_elfconfig; do
   [ -x "$HDR_DIR/$t" ] || { echo "ERROR: $t 本机重建失败"; exit 1; }
   file "$HDR_DIR/$t" | grep -qiE 'x86-64|ELF 64-bit.*x86' || \
     { echo "ERROR: $t 非本机架构，重建未生效"; file "$HDR_DIR/$t"; exit 1; }
 done
-echo "OK: host 工具已用本机 gcc 全量重建为 x86-64，无 aarch64 残留"
-file "$HDR_DIR/scripts/basic/fixdep" "$HDR_DIR/scripts/mod/modpost" "$HDR_DIR/scripts/kconfig/conf" || true
+echo "OK: 外编所需 host 工具(fixdep/modpost/mk_elfconfig)已用本机 gcc 重建为 x86-64"
+file "$HDR_DIR/scripts/basic/fixdep" "$HDR_DIR/scripts/mod/modpost" "$HDR_DIR/scripts/mod/mk_elfconfig" || true
 
 KCFLAGS="-Wno-error=missing-prototypes -Wno-error=strict-prototypes -Wno-error=missing-declarations -Wno-error=unused-variable -Wno-error=declaration-after-statement -Wno-error=implicit-fallthrough -Wno-error=missing-braces -Wno-error=parentheses -Wno-error=format -Wno-error=implicit-function-declaration -Wno-frame-larger-than"
 make -C "$HDR_DIR" M="$OAF_SRC" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ KCFLAGS="$KCFLAGS" modules
