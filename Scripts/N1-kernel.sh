@@ -277,9 +277,18 @@ make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
 #   缺该宏 → 编译 devicetable-offsets.s 报 `expected expression before 'struct'`
 #   + `offsetof implicit declaration` + 大量 `unknown type name '__u32'`。
 #   顶层 Makefile 标准定义 KBUILD_CPPFLAGS := -D__KERNEL__，此处显式补齐。
+# ★fix(2026-12-01 run 46478010254): 裸调还丢 KBUILD_HOSTCFLAGS——顶层 Makefile:476
+#   定义为 `$(KBUILD_USERHOSTCFLAGS) $(HOST_LFS_CFLAGS) $(HOSTCFLAGS) -I $(srctree)/scripts/include`。
+#   缺此变量 → modpost.c 第24行 `#include <hashtable.h>`（真实路径 scripts/include/hashtable.h）
+#   找不到 → "fatal error: hashtable.h: No such file or directory"，make[1] Error 1。
+#   这是第 5 个同类连锁坑，根因统一：裸调 scripts/Makefile.build 丢顶层 Makefile 变量。
+#   此处按顶层定义一次性补齐 host 工具全部关键变量，杜绝再次挤牙膏。
 make -C "$HDR_DIR" -f scripts/Makefile.build obj=scripts/mod \
   srctree=. objtree=. SRCARCH=arm64 ARCH=arm64 CROSS_COMPILE="$CROSS" \
   KBUILD_CPPFLAGS="-D__KERNEL__" \
+  KBUILD_HOSTCFLAGS="-I ./scripts/include -Wall -O2 -fomit-frame-pointer -Wno-error" \
+  KBUILD_HOSTCXXFLAGS="-I ./scripts/include -Wall -O2 -Wno-error" \
+  KBUILD_HOSTLDFLAGS="" KBUILD_HOSTLDLIBS="" \
   LINUXINCLUDE="-I./arch/arm64/include -I./arch/arm64/include/generated -I./include -I./arch/arm64/include/uapi -I./arch/arm64/include/generated/uapi -I./include/uapi -I./include/generated/uapi -include ./include/linux/compiler-version.h -include ./include/linux/kconfig.h" \
   HOSTCC=gcc HOSTCXX=g++ AR=ar PYTHON3=python3
 # 自检：外编 oaf.ko 真正执行的 host 工具必须是 x86-64。
