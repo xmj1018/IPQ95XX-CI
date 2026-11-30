@@ -194,7 +194,41 @@ while IFS= read -r -d '' f; do
   fi
 done < <(find "$HDR_DIR/scripts" -type f -print0)
 echo "已删除 scripts/ 下 $HOST_PRODUCT_DELETED 个预编译产物(ELF/.o/.a/.so)"
+
+# ★fix(run 46438596970): 官方 header 是精简包，无 Kconfig 体系（顶层无 Kconfig，
+#   auto.conf.cmd 依赖的几十个 Kconfig 文件都不存在），但 include/config/auto.conf
+#   与 include/generated/autoconf.h 是现成完整的。Makefile:789 规则是
+#   "auto.conf 比 .config 旧 → 跑 syncconfig"；包里 .config 比 auto.conf 新 2 分钟，
+#   故 make 触发 syncconfig → conf 找不到 Kconfig → "can't find file Kconfig" 失败。
+#   正解：把现成生成文件的 mtime 刷到 .config 之后，make 判定配置已同步，跳过 syncconfig。
+#   校验 auto.conf.cmd 含 Kconfig 空规则（$(deps_config):），否则缺失 Kconfig 会报 no rule。
+grep -q '^\$(deps_config):' "$HDR_DIR/include/config/auto.conf.cmd" || {
+  echo "ERROR: auto.conf.cmd 缺 Kconfig 空规则，缺失 Kconfig 会报错"; exit 1; }
+# 消除 FORCE 触发：auto.conf.cmd 末尾有 15 个 ifneq 块，只要 AR/PYTHON3/CC/LD
+# 等与官方打包环境不同就给 auto.conf 挂 FORCE 依赖→每次都重跑 syncconfig →
+# 找不到 Kconfig。逐行删掉所有 "ifneq ... / $(autoconfig): FORCE / endif" 三行块。
+python3 - "$HDR_DIR/include/config/auto.conf.cmd" <<'PYEOF'
+import sys
+p = sys.argv[1]
+lines = open(p, encoding='utf-8').read().splitlines()
+out, i, removed = [], 0, 0
+while i < len(lines):
+    l = lines[i].strip()
+    if l.startswith('ifneq ') and i + 2 < len(lines):
+        if '$(autoconfig): FORCE' in lines[i+1] and lines[i+2].strip() == 'endif':
+            i += 3; removed += 1; continue
+    out.append(lines[i]); i += 1
+open(p, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+print('OK: auto.conf.cmd 清理', removed, '个 FORCE 块')
+PYEOF
+for gen in include/config/auto.conf include/config/auto.conf.cmd \
+           include/generated/autoconf.h include/generated/rustc_cfg; do
+  [ -f "$HDR_DIR/$gen" ] && touch "$HDR_DIR/$gen"
+done
+echo "OK: 配置生成文件 mtime 已刷新，跳过 syncconfig（官方精简 header 无 Kconfig）"
+
 make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
+  AR=ar PYTHON3=python3 \
   scripts scripts/kconfig/conf
 # 自检：重建后 scripts/ 下不允许残留任何 aarch64 ELF
 LEFT=$(find "$HDR_DIR/scripts" -type f -print0 | while IFS= read -r -d '' f; do
