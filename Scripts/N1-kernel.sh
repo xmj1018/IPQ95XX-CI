@@ -183,34 +183,45 @@ CROSS="aarch64-linux-gnu-"
 #   一次性彻底方案：删除 scripts/ 下【所有 ELF 可执行文件 + 所有 .o/.a/.so】，
 #   让内核标准 `make scripts` 用本机 gcc 从源码重建全部 host 工具；
 #   重建后再全目录扫描，只要还有一个 aarch64 ELF 残留就立即中止（不再拖到链接）。
+# ★fix(2026-12-01 run 46476044017): 之前用 `file|grep ELF` 删产物，在 CI 上把
+#   scripts/include/*.h（modpost 依赖的 hashtable.h/list.h/xalloc.h 等）和 .c 源码
+#   也误判删掉 → 连环报 mk_elfconfig.c / hashtable.h 缺失。逐个补是挤牙膏。
+#   根治：清理只按扩展名白名单删编译产物，源码目录一律不碰；清理后全量源码自愈。
 HOST_PRODUCT_DELETED=0
 while IFS= read -r -d '' f; do
   case "$f" in
+    # 只删明确的编译产物：目标文件/静态库/动态库，以及 modpost 等无扩展名的 ELF 可执行
     *.o|*.a|*.so)
       rm -f "$f"; HOST_PRODUCT_DELETED=$((HOST_PRODUCT_DELETED + 1)); continue ;;
+    # include/ 及其子目录全是源码头文件，绝不删（modpost 的 hashtable.h 等在这里）
+    "$HDR_DIR/scripts/include/"*) continue ;;
+    # 源码/脚本/文档一律不删
+    *.c|*.h|*.S|*.s|*.sh|*.pl|*.py|*.txt|Makefile|Makefile.*|Kbuild|Kconfig*) continue ;;
+    # 其余无扩展名文件：仅当确实是 ELF 可执行才删（用 readelf 头，不用 file 猜文本）
+    *)
+      head -c 4 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n' | grep -q '^7f454c46' && \
+        { rm -f "$f"; HOST_PRODUCT_DELETED=$((HOST_PRODUCT_DELETED + 1)); }
+      ;;
   esac
-  if file "$f" 2>/dev/null | grep -qiE 'ELF'; then
-    rm -f "$f"; HOST_PRODUCT_DELETED=$((HOST_PRODUCT_DELETED + 1))
-  fi
 done < <(find "$HDR_DIR/scripts" -type f -print0)
-echo "已删除 scripts/ 下 $HOST_PRODUCT_DELETED 个预编译产物(ELF/.o/.a/.so)"
+echo "已删除 scripts/ 下 $HOST_PRODUCT_DELETED 个预编译产物"
 
-# ★fix(2026-12-01 run 46473859741): 上面的清理用 `file|grep ELF` 判断，CI 上
-#   疑似把若干 .c 源码也误判删掉 → make 报 `No rule to make target
-#   'scripts/mod/mk_elfconfig.c'`。这里做源码自愈：凡 scripts/ 下的 .c/.h/.S/Makefile
-#   源码缺失，直接从官方 header tar 原样补回（只解源码，不碰任何预编译产物）。
+# 全量源码自愈：从官方 header tar 补回 scripts/ 下所有缺失的源码文件（.c/.h/.S/脚本/Makefile）。
+# 无论清理是否误判，这里保证源码树完整后再重建 host 工具。
 RESTORED=0
 while IFS= read -r src; do
   case "$src" in
-    *.c|*.h|*.S|*/Makefile)
+    *.c|*.h|*.S|*.s|*.sh|*.pl|*.py|*/Makefile|*/Makefile.*|*/Kbuild|*/Kconfig*)
       rel="${src#./}"
       [ -f "$HDR_DIR/$rel" ] && continue
       tar -xzf "$OFF_HEAD" -C "$HDR_DIR" "$src" 2>/dev/null && RESTORED=$((RESTORED+1))
       ;;
   esac
-done < <(tar -tzf "$OFF_HEAD" | grep -E '^\./scripts/.*\.(c|h|S)$|^\./scripts/.*/Makefile$')
+done < <(tar -tzf "$OFF_HEAD" | grep '^\./scripts/')
 echo "源码自愈：从官方 header 补回 $RESTORED 个 scripts/ 源码文件"
-[ -f "$HDR_DIR/scripts/mod/mk_elfconfig.c" ] || { echo "ERROR: mk_elfconfig.c 自愈失败"; exit 1; }
+for MUST in scripts/mod/mk_elfconfig.c scripts/mod/modpost.c scripts/include/hashtable.h scripts/include/list.h; do
+  [ -f "$HDR_DIR/$MUST" ] || { echo "ERROR: 源码自愈失败，缺 $MUST"; exit 1; }
+done
 
 # ★fix(run 46438596970): 官方 header 是精简包，无 Kconfig 体系（顶层无 Kconfig，
 #   auto.conf.cmd 依赖的几十个 Kconfig 文件都不存在），但 include/config/auto.conf
