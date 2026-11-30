@@ -176,29 +176,39 @@ grep -q '^ifndef CONFIG_CC_HAS_MIN_FUNCTION_ALIGNMENT$' "$HDR_DIR/Makefile" || {
 echo "OK: header Makefile 函数对齐选项已切 GCC13 兼容分支(-falign-functions)"
 CROSS="aarch64-linux-gnu-"
 
-# ★fix(2026-11-30 run 46433058404): 官方 header 包内 scripts/ 下所有 host 工具
-#   （fixdep / modpost / kconfig/conf / mconf / dtc 等）都是交叉编译的 aarch64
-#   二进制，x86_64 runner 执行依次报 "Exec format error" /
-#   "cannot open .../ld-linux-aarch64.so.1"。host 工具与 CROSS_COMPILE 架构无关，
-#   一次性删除全部 aarch64 可执行文件，用本机 gcc 经内核标准 `make scripts` 重建，
-#   避免逐个挤牙膏（run 46427440224 只修了 fixdep/modpost，下一个 conf 又挂）。
-HOST_TOOL_DELETED=0
+# ★fix(2026-11-30, run 46427440224→46435191609 连挂 3 次): 官方 header 包内
+#   scripts/ 下 host 工具全是交叉编译时生成的 aarch64 产物，x86_64 runner 执行报
+#   "Exec format error" / "cannot open .../ld-linux-aarch64.so.1" / ld "file in wrong
+#   format"。逐个删可执行→conf→confdata.o 是挤牙膏，永远补不完。
+#   一次性彻底方案：删除 scripts/ 下【所有 ELF 可执行文件 + 所有 .o/.a/.so】，
+#   让内核标准 `make scripts` 用本机 gcc 从源码重建全部 host 工具；
+#   重建后再全目录扫描，只要还有一个 aarch64 ELF 残留就立即中止（不再拖到链接）。
+HOST_PRODUCT_DELETED=0
 while IFS= read -r -d '' f; do
-  if file "$f" 2>/dev/null | grep -qiE 'aarch64|ARM aarch64'; then
-    echo "删预编译 host 工具: ${f#"$HDR_DIR"/}"
-    rm -f "$f" "${f}.o"
-    HOST_TOOL_DELETED=$((HOST_TOOL_DELETED + 1))
+  case "$f" in
+    *.o|*.a|*.so)
+      rm -f "$f"; HOST_PRODUCT_DELETED=$((HOST_PRODUCT_DELETED + 1)); continue ;;
+  esac
+  if file "$f" 2>/dev/null | grep -qiE 'ELF'; then
+    rm -f "$f"; HOST_PRODUCT_DELETED=$((HOST_PRODUCT_DELETED + 1))
   fi
-done < <(find "$HDR_DIR/scripts" -type f -perm -u+x -print0)
-echo "已删除 $HOST_TOOL_DELETED 个预编译 aarch64 host 工具"
+done < <(find "$HDR_DIR/scripts" -type f -print0)
+echo "已删除 scripts/ 下 $HOST_PRODUCT_DELETED 个预编译产物(ELF/.o/.a/.so)"
 make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
   scripts scripts/kconfig/conf
+# 自检：重建后 scripts/ 下不允许残留任何 aarch64 ELF
+LEFT=$(find "$HDR_DIR/scripts" -type f -print0 | while IFS= read -r -d '' f; do
+  file "$f" 2>/dev/null | grep -qiE 'ELF.*aarch64|ELF.*ARM aarch64' && echo "$f"
+done)
+if [ -n "$LEFT" ]; then
+  echo "ERROR: scripts/ 仍有 aarch64 ELF 残留，中止:"; echo "$LEFT"; exit 1
+fi
 for t in scripts/basic/fixdep scripts/mod/modpost scripts/kconfig/conf; do
   [ -x "$HDR_DIR/$t" ] || { echo "ERROR: $t 本机重建失败"; exit 1; }
   file "$HDR_DIR/$t" | grep -qiE 'x86-64|ELF 64-bit.*x86' || \
     { echo "ERROR: $t 非本机架构，重建未生效"; file "$HDR_DIR/$t"; exit 1; }
 done
-echo "OK: host 工具(fixdep/modpost/kconfig-conf 等)已用本机 gcc 重建为 x86-64"
+echo "OK: host 工具已用本机 gcc 全量重建为 x86-64，无 aarch64 残留"
 file "$HDR_DIR/scripts/basic/fixdep" "$HDR_DIR/scripts/mod/modpost" "$HDR_DIR/scripts/kconfig/conf" || true
 
 KCFLAGS="-Wno-error=missing-prototypes -Wno-error=strict-prototypes -Wno-error=missing-declarations -Wno-error=unused-variable -Wno-error=declaration-after-statement -Wno-error=implicit-fallthrough -Wno-error=missing-braces -Wno-error=parentheses -Wno-error=format -Wno-error=implicit-function-declaration -Wno-frame-larger-than"
