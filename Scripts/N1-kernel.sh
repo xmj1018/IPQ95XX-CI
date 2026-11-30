@@ -227,15 +227,22 @@ for gen in include/config/auto.conf include/config/auto.conf.cmd \
 done
 echo "OK: 配置生成文件 mtime 已刷新，跳过 syncconfig（官方精简 header 无 Kconfig）"
 
-# ★fix(run 46441498071): 不能用宽泛的 `make scripts`——它会连带编译 selinux/
-#   genheaders、dtc 等外编 oaf.ko 根本用不到的 host 工具；官方精简包里
-#   scripts/selinux/genheaders/ 缺 classmap.h → "fatal error: classmap.h: No such
-#   file"。只精确重建外编 M=oaf modules 真正调用的 host 工具：
-#   fixdep(编译 .o) + modpost/mk_elfconfig(.ko 后处理)。不碰 selinux/dtc/kconfig。
+# ★fix(run 46441498071 / 46443587073): 不能用宽泛的 `make scripts`——它会连带
+#   编译 selinux/genheaders、dtc 等外编 oaf.ko 根本用不到的 host 工具；官方精简包里
+#   scripts/selinux/genheaders/ 缺 classmap.h → "fatal error: classmap.h: No such file"。
+#   也不能用裸路径 `make scripts/basic/fixdep`（顶层 Makefile 无此 target →
+#   "No rule to make target"，run 46443587073）。
+#   正确 target 是内核标准的 `scripts_basic`：规则体 `$(MAKE) $(build)=scripts/basic`，
+#   其 Makefile 里 `hostprogs-always-y += fixdep`，只重建 fixdep，不碰 selinux/dtc。
 make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
-  AR=ar PYTHON3=python3 \
-  scripts/basic/fixdep scripts/mod/modpost scripts/mod/mk_elfconfig
-# 自检：外编真正会执行的 host 工具必须是 x86-64（selinux/dtc/conf 已全删且不会被调用）
+  AR=ar PYTHON3=python3 scripts_basic
+# modpost/mk_elfconfig 在 scripts/mod 目录，用内核标准单目录构建 $(build)=scripts/mod
+# 展开即 `-f scripts/Makefile.build obj=scripts/mod`；其 Makefile 里
+# `hostprogs-always-y += modpost mk_elfconfig`，并生成 elfconfig.h。不碰 selinux/dtc/kconfig。
+make -C "$HDR_DIR" -f scripts/Makefile.build obj=scripts/mod \
+  srctree=. objtree=. ARCH=arm64 CROSS_COMPILE="$CROSS" \
+  HOSTCC=gcc HOSTCXX=g++ AR=ar PYTHON3=python3
+# 自检：外编 oaf.ko 真正执行的 host 工具必须是 x86-64。
 for t in scripts/basic/fixdep scripts/mod/modpost scripts/mod/mk_elfconfig; do
   [ -x "$HDR_DIR/$t" ] || { echo "ERROR: $t 本机重建失败"; exit 1; }
   file "$HDR_DIR/$t" | grep -qiE 'x86-64|ELF 64-bit.*x86' || \
