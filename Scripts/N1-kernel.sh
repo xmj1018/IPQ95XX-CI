@@ -239,8 +239,14 @@ make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
 # modpost/mk_elfconfig 在 scripts/mod 目录，用内核标准单目录构建 $(build)=scripts/mod
 # 展开即 `-f scripts/Makefile.build obj=scripts/mod`；其 Makefile 里
 # `hostprogs-always-y += modpost mk_elfconfig`，并生成 elfconfig.h。不碰 selinux/dtc/kconfig。
+# ★fix(2026-12-01 run 46451675359): 裸调 scripts/Makefile.build 时，顶层 Makefile
+#   定义的 LINUXINCLUDE/SRCARCH 不会传入 → 编译 scripts/mod/empty.o 的命令里
+#   没有任何 -I → compiler_types.h 里 `#include <linux/compiler-context-analysis.h>`
+#   报 No such file（头文件本身在包里好好的，是编译命令缺 include 路径）。
+#   显式补齐 LINUXINCLUDE + SRCARCH，等价顶层 Makefile 的展开值。
 make -C "$HDR_DIR" -f scripts/Makefile.build obj=scripts/mod \
-  srctree=. objtree=. ARCH=arm64 CROSS_COMPILE="$CROSS" \
+  srctree=. objtree=. SRCARCH=arm64 ARCH=arm64 CROSS_COMPILE="$CROSS" \
+  LINUXINCLUDE="-I./arch/arm64/include -I./arch/arm64/include/generated -I./include -I./arch/arm64/include/uapi -I./arch/arm64/include/generated/uapi -I./include/uapi -I./include/generated/uapi -include ./include/linux/compiler-version.h -include ./include/linux/kconfig.h" \
   HOSTCC=gcc HOSTCXX=g++ AR=ar PYTHON3=python3
 # 自检：外编 oaf.ko 真正执行的 host 工具必须是 x86-64。
 for t in scripts/basic/fixdep scripts/mod/modpost scripts/mod/mk_elfconfig; do
