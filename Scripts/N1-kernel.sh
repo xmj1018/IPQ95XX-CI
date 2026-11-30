@@ -103,13 +103,17 @@ done
 echo "OK: 官方内核自带 BTF + honk 全套 eBPF 依赖"
 
 echo "=== N1 内核：解压官方 header 树，准备外编 OAF oaf.ko ==="
+# 官方 header tar 顶层就是内核源码树本身（./Makefile / ./Module.symvers / ./.config，
+# 无版本子目录）——不同 boot/modules 包那样带 $KVER/ 一层。直接以解压根为 HDR_DIR。
+# （2026-11-30 run 46347288518 曾误用 find -name "$KVER*" 找子目录，必失败。）
 rm -rf "$WORK/header" && mkdir -p "$WORK/header"
 tar -xzf "$OFF_HEAD" -C "$WORK/header"
-HDR_DIR=$(find "$WORK/header" -maxdepth 1 -type d -name "$KVER*" | head -1)
-[ -n "$HDR_DIR" ] && [ -f "$HDR_DIR/Makefile" ] || { echo "ERROR: 官方 header 树不完整"; exit 1; }
+HDR_DIR="$WORK/header"
+[ -f "$HDR_DIR/Makefile" ] || { echo "ERROR: 官方 header 树不完整（无 Makefile）"; exit 1; }
 [ -f "$HDR_DIR/Module.symvers" ] || { echo "ERROR: 官方 header 缺 Module.symvers，无法外编"; exit 1; }
 grep -q "CONFIG_LOCALVERSION=\"-flippy-" "$HDR_DIR/.config" || {
   echo "ERROR: header .config localversion 异常"; exit 1; }
+echo "OK: 官方 header 树就位: $HDR_DIR"
 
 echo "=== N1 内核：clone OAF 官方源码并打 GCC14/Linux6.12 兼容补丁 ==="
 rm -rf "$WORK/OpenAppFilter"
