@@ -98,6 +98,59 @@ for PKG in luci-app-argon-config luci-i18n-argon-config-zh-cn luci-i18n-argon-co
 done
 echo "OK: Argon 官方源就位，清掉旧 argon-config 独立包"
 
+# ── Argon 观感三件套（用户 2026-11-30 指定，与其它机型已验证设置一致）──
+# 主题本体仍是 jerrykuku 官方 master，仅加下面三处覆盖，编译后开机即生效。
+ARGON_PKG="package/luci-theme-argon"
+
+# 1) 选中项/悬停强制白字：官方 base.css 用对比度算法给主色 #6A89CC 算出
+#    --light-on-primary=#000000，一级菜单选中变「蓝底黑字」。在 base.css 末尾
+#    追加覆盖，保留原主色，只把选中/图标/hover 字色改白（用户真机实测有效）。
+ARGON_CSS="$ARGON_PKG/htdocs/luci-static/argon/css/base.css"
+if [ -f "$ARGON_CSS" ] && ! grep -q "Argon selected white text" "$ARGON_CSS"; then
+  cat >> "$ARGON_CSS" <<'ARGON_WHITE_TEXT_EOF'
+
+/* Argon selected white text (keep primary #6A89CC) */
+:root {
+  --light-on-primary: #ffffff !important;
+  --accent-text: #ffffff !important;
+}
+.main-left .nav > li > :is(a, button):first-child.active,
+.main-left .nav > li > :is(a, button):first-child.active::after,
+.main-left .nav > li > :is(a, button):first-child.active .menu-icon,
+.main-left .nav > li > :is(a, button):first-child:hover,
+.main-left .nav > li > :is(a, button):first-child:hover::after,
+.main-left .nav > li > :is(a, button):first-child:hover .menu-icon {
+  color: #ffffff !important;
+}
+ARGON_WHITE_TEXT_EOF
+  echo "OK: Argon base.css 已追加选中项白字覆盖"
+else
+  echo "OK: Argon base.css 白字覆盖已存在或文件缺失，跳过"
+fi
+
+# 2)+3) 主色 #6A89CC + 登录面板透明度 0.3（官方默认 #5e72e4 / 0.5）。
+# 官方默认存在两处：root/etc/config/argon 的 option，及 uci-defaults DEFAULTS 段。
+# 两处都改，避免升级/重建配置时回退。dark_glass_mode 默认 inherit，深色模式
+# 自动继承浅色透明度，故只改主 transparency 即可全覆盖。
+ARGON_PRIMARY='#6A89CC'
+ARGON_TRANSPARENCY='0.3'
+ARGON_CONFIG="$ARGON_PKG/root/etc/config/argon"
+ARGON_DEFAULT="$ARGON_PKG/root/etc/uci-defaults/30_luci-theme-argon"
+if [ -f "$ARGON_CONFIG" ]; then
+  sed -i "s/option primary '[^']*'/option primary '$ARGON_PRIMARY'/" "$ARGON_CONFIG"
+  sed -i "s/option transparency '[^']*'/option transparency '$ARGON_TRANSPARENCY'/" "$ARGON_CONFIG"
+  echo "OK: Argon config primary=$(grep -m1 "option primary '" "$ARGON_CONFIG" | tr -d '\t') transparency=$(grep -m1 "option transparency '" "$ARGON_CONFIG" | tr -d '\t')"
+else
+  echo "ERROR: 未找到 $ARGON_CONFIG，无法设主色/透明度，中止"; exit 1
+fi
+if [ -f "$ARGON_DEFAULT" ]; then
+  sed -i "s/^primary #[0-9A-Fa-f]\{6\}$/primary $ARGON_PRIMARY/" "$ARGON_DEFAULT"
+  sed -i "s/^transparency [0-9.]*$/transparency $ARGON_TRANSPARENCY/" "$ARGON_DEFAULT"
+  echo "OK: Argon uci-defaults primary=$(grep -m1 '^primary ' "$ARGON_DEFAULT") transparency=$(grep -m1 '^transparency ' "$ARGON_DEFAULT")"
+else
+  echo "ERROR: 未找到 $ARGON_DEFAULT，无法设主色/透明度兜底，中止"; exit 1
+fi
+
 echo "=== F7005MV3: OAF（destan19 官方 master）==="
 OAF_DIR="package/OpenAppFilter"
 rm -rf "$OAF_DIR"
