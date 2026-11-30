@@ -244,8 +244,14 @@ make -C "$HDR_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOSTCXX=g++ \
 #   没有任何 -I → compiler_types.h 里 `#include <linux/compiler-context-analysis.h>`
 #   报 No such file（头文件本身在包里好好的，是编译命令缺 include 路径）。
 #   显式补齐 LINUXINCLUDE + SRCARCH，等价顶层 Makefile 的展开值。
+# ★fix(2026-12-01 run 46470535351): 裸调还会丢 KBUILD_CPPFLAGS(=-D__KERNEL__)。
+#   mod_devicetable.h 里 __u32/kernel_ulong_t 等类型全包在 `#ifdef __KERNEL__` 内，
+#   缺该宏 → 编译 devicetable-offsets.s 报 `expected expression before 'struct'`
+#   + `offsetof implicit declaration` + 大量 `unknown type name '__u32'`。
+#   顶层 Makefile 标准定义 KBUILD_CPPFLAGS := -D__KERNEL__，此处显式补齐。
 make -C "$HDR_DIR" -f scripts/Makefile.build obj=scripts/mod \
   srctree=. objtree=. SRCARCH=arm64 ARCH=arm64 CROSS_COMPILE="$CROSS" \
+  KBUILD_CPPFLAGS="-D__KERNEL__" \
   LINUXINCLUDE="-I./arch/arm64/include -I./arch/arm64/include/generated -I./include -I./arch/arm64/include/uapi -I./arch/arm64/include/generated/uapi -I./include/uapi -I./include/generated/uapi -include ./include/linux/compiler-version.h -include ./include/linux/kconfig.h" \
   HOSTCC=gcc HOSTCXX=g++ AR=ar PYTHON3=python3
 # 自检：外编 oaf.ko 真正执行的 host 工具必须是 x86-64。
