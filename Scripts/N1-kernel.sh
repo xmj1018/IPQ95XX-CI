@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # ============================================================
-# 编译 N1（Amlogic S905D）专用 Flippy 内核包：
-#   - 源码：unifreq/linux-6.12.y（Flippy 官方，每次拉最新）
-#   - 配置：unifreq/arm64-kernel-configs（作者官方 config，取最新 6.12 flippy）
-#   - 开启 honk 所需 BTF/eBPF(cls_bpf+act_bpf)/veth/nft-queue
-#   - 把 OAF（destan19/OpenAppFilter 官方）netfilter 模块编进模块包
+# N1（Amlogic S905D）内核：完全采用 Flippy 官方配套内核包
+#   - 来源：ophub/kernel releases/kernel_flippy 官方整套
+#     boot-<ver>.tar.gz（vmlinuz + uInitrd，同版本）
+#     modules-<ver>.tar.gz / dtb-amlogic-<ver>.tar.gz / header-<ver>.tar.gz
+#   - 官方内核 config 自带：BTF(.BTF)、BPF_SYSCALL/JIT/CGROUP_BPF、
+#     cls_bpf/act_bpf/veth/nft_queue（honk 全套依赖）、btrfs/mmc 存储驱动。
+#   - 唯一外编：把 OAF(destan19 官方) 的 oaf.ko 用官方 header 树外编后
+#     注入官方 modules 包（第三方模块的正当做法，非硬凑版本）。
+#
+# ★2026-11-30 重写根因：旧脚本自编内核得 6.12.119-flippy-93++，却把官方
+#   6.12.119-flippy-95+o 的 uInitrd 改名塞进去，vmlinuz(93++) 与 initrd/modules(95+o)
+#   版本错配 → 开机按 uname -r=93++ 找存储驱动，initrd 里只有 95+o 目录 →
+#   挂载 rootfs 失败 → 黑屏。改用官方整套，三者版本字符串完全一致，根治。
+#
+# 用法：N1-kernel.sh <工作目录> <内核包输出目录>
 #   产物：KERNEL_PKG_HOME 下 boot-<ver>.tar.gz / modules-<ver>.tar.gz /
 #         dtb-amlogic-<ver>.tar.gz，供 unifreq/openwrt_packit 直接打包。
-# 用法：N1-kernel.sh <工作目录> <内核包输出目录>
 # ============================================================
 set -euo pipefail
 
@@ -16,118 +25,24 @@ KPKG="${2:?usage: N1-kernel.sh <work-dir> <kernel-pkg-home>}"
 mkdir -p "$WORK" "$KPKG"
 cd "$WORK"
 
-# x86_64 runner 上交叉编译 arm64 内核（对齐 Flippy kernel_scripts/*.env）
 export ARCH=arm64
 export CROSS_COMPILE=aarch64-linux-gnu-
-# 对齐 Flippy kernel_scripts/*.env：显式 CC 需带 CROSS_COMPILE 前缀，
-# 否则内核 Makefile 会用 x86 本机 gcc（显式 CC 不会被自动加前缀）。
-export CC=aarch64-linux-gnu-gcc
-export LD=aarch64-linux-gnu-ld.bfd
 
-echo "=== N1 内核：clone Flippy 官方最新源码 ==="
-rm -rf linux configs OpenAppFilter
-git clone --depth=1 --single-branch https://github.com/unifreq/linux-6.12.y.git linux
-git clone --depth=1 --single-branch https://github.com/unifreq/arm64-kernel-configs.git configs
-git clone --depth=1 --single-branch --branch master https://github.com/destan19/OpenAppFilter.git OpenAppFilter
-echo "linux    commit: $(git -C linux rev-parse --short HEAD)"
-echo "configs  commit: $(git -C configs rev-parse --short HEAD)"
-echo "OAF      commit: $(git -C OpenAppFilter rev-parse --short HEAD)"
-
-# 取 configs/mainline/6.12 下版本号最高的 config-*-flippy-*（跳过 enable-ebpf 变体，
-# 因为本脚本下面显式开启 eBPF 全套，避免两份配置打架）。
-BASE_CFG=$(find configs/mainline/6.12 -maxdepth 1 -type f -name 'config-*-flippy-*' \
-  ! -name '*ebpf*' | sort -V | tail -1)
-[ -n "$BASE_CFG" ] || { echo "ERROR: 找不到 Flippy 6.12 内核 config"; exit 1; }
-echo "使用内核基线配置: $BASE_CFG"
-
-cd linux
-cp "$OLDPWD/$BASE_CFG" .config
-
-echo "=== N1 内核：开启 honk(BTF/eBPF) + OAF 所需选项 ==="
-# DEBUG_INFO_BTF 依赖 DEBUG_INFO；dwarves(pahole) 由 workflow 安装
-scripts/config --enable DEBUG_INFO
-scripts/config --disable DEBUG_INFO_REDUCED
-scripts/config --enable DEBUG_INFO_BTF
-scripts/config --enable BPF_SYSCALL
-scripts/config --enable BPF_EVENTS
-scripts/config --enable CGROUP_BPF
-scripts/config --enable BPF_JIT
-# honk 的 hook 链：sched-bpf / veth / nft-queue 必须是模块，否则 rootfs 里的
-# kmod 被 packit 丢弃后用户态起不来。
-# 注意：内核 6.12 里没有 NET_SCH_BPF 这个符号（OpenWrt kmod-sched-bpf 实际装的
-# 就是 cls_bpf.ko + act_bpf.ko）。旧脚本 set-val NET_SCH_BPF m 会被 olddefconfig
-# 静默丢弃、硬校验必然失败。正确符号是 NET_CLS_BPF / NET_ACT_BPF。
-scripts/config --set-val NET_CLS_BPF m
-scripts/config --set-val NET_ACT_BPF m
-scripts/config --set-val VETH m
-scripts/config --set-val NFT_QUEUE m
-scripts/config --set-val NETFILTER_NETLINK_QUEUE m
-# OAF 依赖 conntrack / reject
-scripts/config --set-val NF_CONNTRACK m
-scripts/config --set-val NFT_REJECT m
-# zram-swap（HG 共有）用户态进 rootfs，模块必须进内核包（rootfs 的 kmod 会被 packit 丢弃）
-scripts/config --set-val ZRAM m
-scripts/config --set-val ZSMALLOC m
-make olddefconfig
-
-# 硬校验：BTF 是 honk 启动前提，被 olddefconfig 关掉就中止，不出假固件。
-grep -q '^CONFIG_DEBUG_INFO_BTF=y' .config || { echo "ERROR: BTF 未生效，honk 无法启动"; exit 1; }
-grep -q '^CONFIG_BPF_SYSCALL=y' .config || { echo "ERROR: BPF syscall 未生效"; exit 1; }
-grep -q '^CONFIG_NET_CLS_BPF=m' .config || { echo "ERROR: cls_bpf 模块未生效"; exit 1; }
-grep -q '^CONFIG_NET_ACT_BPF=m' .config || { echo "ERROR: act_bpf 模块未生效"; exit 1; }
-grep -q '^CONFIG_ZRAM=m' .config || { echo "ERROR: zram 模块未生效（zram-swap 会不可用）"; exit 1; }
-
-KVER=$(make -s kernelrelease)
-[ -n "$KVER" ] || { echo "ERROR: 无法读取内核版本"; exit 1; }
-echo "内核版本: $KVER"
-
-echo "=== N1 内核：编译 Image / modules / dtbs ==="
-make -j"$(nproc)" Image modules dtbs
-
-echo "=== N1 内核：编译 OAF netfilter 模块（外部模块方式）==="
-OAF_SRC="$WORK/OpenAppFilter/oaf/src"
-[ -f "$OAF_SRC/Makefile" ] || { echo "ERROR: OAF 内核模块源码缺失"; exit 1; }
-KCFLAGS="-Wno-error=missing-prototypes -Wno-error=strict-prototypes -Wno-error=missing-declarations -Wno-error=unused-variable -Wno-error=declaration-after-statement -Wno-error=implicit-fallthrough -Wno-error=missing-braces -Wno-error=parentheses -Wno-error=format -Wno-frame-larger-than"
-make -C . M="$OAF_SRC" KCFLAGS="$KCFLAGS" modules
-[ -f "$OAF_SRC/oaf.ko" ] || { echo "ERROR: OAF 内核模块编译未产出 oaf.ko"; exit 1; }
-
-echo "=== N1 内核：安装模块 + 注入 oaf.ko + 生成依赖 ==="
-MODROOT="$WORK/modroot"
-rm -rf "$MODROOT"
-mkdir -p "$MODROOT"
-make modules_install INSTALL_MOD_PATH="$MODROOT"
-MODDIR="$MODROOT/lib/modules/$KVER"
-[ -d "$MODDIR" ] || { echo "ERROR: modules_install 未生成 $MODDIR"; exit 1; }
-cp -f "$OAF_SRC/oaf.ko" "$MODDIR/oaf.ko"
-rm -f "$MODDIR/build" "$MODDIR/source"
-depmod -b "$MODROOT" "$KVER"
-# 注意：oaf.ko 放在模块根目录（非 kernel/ 子目录），不同 kmod 版本 depmod 写入
-# modules.dep 的 key 可能是 "oaf.ko:" 或 "/oaf.ko:"，旧校验写死 '^oaf:'（无 .ko）
-# 永远匹配不上，导致编译好的 oaf.ko 被误判失败。改为宽松匹配并打印实际行做证据。
-[ -f "$MODDIR/oaf.ko" ] || { echo "ERROR: oaf.ko 未安装到模块目录"; exit 1; }
-grep -qi 'oaf' "$MODDIR/modules.dep" || { echo "ERROR: oaf.ko 未进入 modules.dep"; exit 1; }
-echo "OK      oaf.ko 已进 modules.dep，实际记录: $(grep -i 'oaf' "$MODDIR/modules.dep" | head -3)"
-
-echo "=== N1 内核：从 ophub/kernel 官方同系列包取 uInitrd ==="
-# uInitrd 由 Flippy 官方 initramfs 生成，含 EMMC/btrfs 挂载逻辑，
-# 自编内核复用它即可；vmlinuz/dtb 用我们刚编的（带 BTF + OAF）。
-# 修复 2026-11-29：原写法 `curl | python3 - <<'PY'` 让管道与 heredoc 抢 stdin，
-#   json.load(sys.stdin) 读到空串必报 JSONDecodeError（curl: 23），编译必挂。
-#   改为 curl 先落文件再解析；并按数值排序优先取 6.12 系列（与自编 6.12 内核同系列，
-#   否则字符串排序会把 '6.6.x' 误当成最大版本）。
-REL_JSON="$WORK/ophub-kernel-releases.json"
-# 修复 2026-11-29（run 46248435938 403）：GitHub Actions 共享 runner 出口 IP 匿名请求
-#   api.github.com 限额仅 60 次/小时，撞上限流就返 403（curl 22）。用 Actions 自带
-#   GITHUB_TOKEN 认证可提到 5000 次/小时；再加 User-Agent 与重试兜底，彻底消除 403。
+# GitHub API 认证：Actions 共享 runner 匿名限额 60/h 易撞 403，带 token 提到 5000/h。
 API_HDRS=(-H 'Accept: application/vnd.github+json' -H 'User-Agent: N1-CI-kernel-build')
 if [ -n "${GITHUB_TOKEN:-}" ]; then
   API_HDRS+=(-H "Authorization: Bearer $GITHUB_TOKEN")
 fi
+
+echo "=== N1 内核：拉取 ophub/kernel 官方 kernel_flippy 版本列表 ==="
+REL_JSON="$WORK/ophub-kernel-releases.json"
 curl --retry 3 --retry-delay 2 --retry-all-errors -fsSL \
   "${API_HDRS[@]}" \
   "https://api.github.com/repos/ophub/kernel/releases" -o "$REL_JSON" || {
   echo "ERROR: 拉取 ophub/kernel releases 失败"; exit 1; }
 [ -s "$REL_JSON" ] || { echo "ERROR: ophub/kernel releases 返回空"; exit 1; }
+
+# 取 kernel_flippy tag 下 6.12 系列版本号最高的完整包（如 6.12.119）。
 OFF_VER=$(python3 -c '
 import json,sys
 d=json.load(open(sys.argv[1]))
@@ -145,43 +60,144 @@ for r in d:
             print(sorted(pool,key=key)[-1]); break
 ' "$REL_JSON")
 [ -n "$OFF_VER" ] || { echo "ERROR: 查不到 ophub/kernel 官方 6.12 内核版本"; exit 1; }
-echo "官方 uInitrd 版本: $OFF_VER（自编内核 $KVER）"
+echo "官方内核版本: $OFF_VER"
+
+echo "=== N1 内核：下载官方整套包 $OFF_VER.tar.gz ==="
 OFF_TGZ="$WORK/official-kernel-$OFF_VER.tar.gz"
-curl -fsSL "https://github.com/ophub/kernel/releases/download/kernel_flippy/$OFF_VER.tar.gz" -o "$OFF_TGZ" || {
-  echo "ERROR: 下载官方 kernel tar.gz 失败: $OFF_VER"; exit 1; }
+curl --retry 3 --retry-delay 2 --retry-all-errors -fsSL \
+  "https://github.com/ophub/kernel/releases/download/kernel_flippy/$OFF_VER.tar.gz" \
+  -o "$OFF_TGZ" || { echo "ERROR: 下载官方内核包失败: $OFF_VER"; exit 1; }
 rm -rf "$WORK/official-kernel" && mkdir -p "$WORK/official-kernel"
 tar -xzf "$OFF_TGZ" -C "$WORK/official-kernel"
-# 官方文件名带后缀（如 boot-6.12.119-flippy-95+o.tar.gz / uInitrd-6.12.119-flippy-95+o），
-# 不是精确的 boot-$OFF_VER.tar.gz；改用前缀模糊匹配，避免精确名找不到而中止。
-OFF_BOOT=$(find "$WORK/official-kernel" -name "boot-$OFF_VER*.tar.gz" | head -1)
-[ -n "$OFF_BOOT" ] || { echo "ERROR: 官方内核包里没有 boot-$OFF_VER*.tar.gz"; exit 1; }
-echo "官方 boot 包: $(basename "$OFF_BOOT")"
+
+# 官方包内以版本目录包裹，四个 tarball 均带 -flippy-<rev> 后缀；按前缀模糊匹配。
+KP_DIR=$(find "$WORK/official-kernel" -maxdepth 1 -type d -name "$OFF_VER*" | head -1)
+[ -n "$KP_DIR" ] || { echo "ERROR: 官方包内无 $OFF_VER 版本目录"; exit 1; }
+OFF_BOOT=$(find "$KP_DIR" -name "boot-$OFF_VER*.tar.gz" | head -1)
+OFF_MODS=$(find "$KP_DIR" -name "modules-$OFF_VER*.tar.gz" | head -1)
+OFF_DTBS=$(find "$KP_DIR" -name "dtb-amlogic-$OFF_VER*.tar.gz" | head -1)
+OFF_HEAD=$(find "$KP_DIR" -name "header-$OFF_VER*.tar.gz" | head -1)
+for f in "$OFF_BOOT" "$OFF_MODS" "$OFF_DTBS" "$OFF_HEAD"; do
+  [ -n "$f" ] && [ -f "$f" ] || { echo "ERROR: 官方内核包缺文件"; exit 1; }
+done
+echo "官方 boot   : $(basename "$OFF_BOOT")"
+echo "官方 modules: $(basename "$OFF_MODS")"
+echo "官方 dtb    : $(basename "$OFF_DTBS")"
+echo "官方 header : $(basename "$OFF_HEAD")"
+
+# 完整 KVER 从文件名提取（如 modules-6.12.119-flippy-95+o.tar.gz → 6.12.119-flippy-95+o）
+KVER=$(basename "$OFF_MODS" | sed -E 's/^modules-(.*)\.tar\.gz$/\1/')
+[ -n "$KVER" ] || { echo "ERROR: 无法提取内核版本字符串"; exit 1; }
+echo "内核版本字符串(全配套): $KVER"
+
+# 硬校验：官方 boot 包内必须同时有 vmlinuz-$KVER 与 uInitrd-$KVER（packit 契约）。
 rm -rf "$WORK/official-boot" && mkdir -p "$WORK/official-boot"
 tar -xzf "$OFF_BOOT" -C "$WORK/official-boot"
-OFF_UINITRD=$(find "$WORK/official-boot" -name "uInitrd-$OFF_VER*" -type f | head -1)
-[ -n "$OFF_UINITRD" ] || { echo "ERROR: 官方 boot 包里没有 uInitrd-$OFF_VER*"; exit 1; }
-echo "官方 uInitrd: $(basename "$OFF_UINITRD")"
+[ -f "$WORK/official-boot/vmlinuz-$KVER" ] || { echo "ERROR: 官方 boot 包缺 vmlinuz-$KVER"; exit 1; }
+[ -f "$WORK/official-boot/uInitrd-$KVER" ] || { echo "ERROR: 官方 boot 包缺 uInitrd-$KVER"; exit 1; }
+# 核实官方内核确带 BTF（honk 前提）与 eBPF 依赖模块。
+OFF_CFG="$WORK/official-boot/config-$KVER"
+for k in DEBUG_INFO_BTF BPF_SYSCALL BPF_JIT CGROUP_BPF NET_CLS_BPF NET_ACT_BPF VETH NFT_QUEUE; do
+  grep -q "CONFIG_${k}=" "$OFF_CFG" || { echo "ERROR: 官方内核 config 缺 CONFIG_${k}"; exit 1; }
+done
+echo "OK: 官方内核自带 BTF + honk 全套 eBPF 依赖"
 
-echo "=== N1 内核：生成 packit 所需三个 tarball ==="
-rm -rf "$WORK/kernel-out" && mkdir -p "$WORK/kernel-out/boot" "$WORK/kernel-out/modules"
-cp -f arch/arm64/boot/Image "$WORK/kernel-out/boot/vmlinuz-$KVER"
-cp -f "$OFF_UINITRD" "$WORK/kernel-out/boot/uInitrd-$KVER"
-cp -af "$MODDIR" "$WORK/kernel-out/modules/$KVER"
-# ★属主写死 root:root（2026-11-29 fix）：packit 用 sudo 在 vfat boot 分区里
-#   `tar xzf` 解包，GNU tar 以 root 运行默认恢复归档属主；runner 创建的文件属主是
-#   uid 1001，vfat 不支持 chown → "Cannot change ownership to uid 1001 ... Operation not permitted"，
-#   打包步骤必挂。归档属主写成 0:0 后 chown 到 root 被允许，boot 分区解包通过。
+echo "=== N1 内核：解压官方 header 树，准备外编 OAF oaf.ko ==="
+rm -rf "$WORK/header" && mkdir -p "$WORK/header"
+tar -xzf "$OFF_HEAD" -C "$WORK/header"
+HDR_DIR=$(find "$WORK/header" -maxdepth 1 -type d -name "$KVER*" | head -1)
+[ -n "$HDR_DIR" ] && [ -f "$HDR_DIR/Makefile" ] || { echo "ERROR: 官方 header 树不完整"; exit 1; }
+[ -f "$HDR_DIR/Module.symvers" ] || { echo "ERROR: 官方 header 缺 Module.symvers，无法外编"; exit 1; }
+grep -q "CONFIG_LOCALVERSION=\"-flippy-" "$HDR_DIR/.config" || {
+  echo "ERROR: header .config localversion 异常"; exit 1; }
+
+echo "=== N1 内核：clone OAF 官方源码并打 GCC14/Linux6.12 兼容补丁 ==="
+rm -rf "$WORK/OpenAppFilter"
+git clone --depth=1 --single-branch --branch master https://github.com/destan19/OpenAppFilter.git "$WORK/OpenAppFilter"
+OAF_DIR="$WORK/OpenAppFilter"
+OAF_SRC="$OAF_DIR/oaf/src"
+[ -f "$OAF_SRC/Makefile" ] || { echo "ERROR: OAF 内核模块源码缺失"; exit 1; }
+echo "OAF commit: $(git -C "$OAF_DIR" rev-parse --short HEAD)"
+
+# Linux 6.12 uapi 删除了 IPv4 的 NF_IP_PRI_* 枚举，映射到值兼容的 NF_IP6_PRI_*。
+for src in oaf/src/fwx_client.c oaf/src/fwx_main.c; do
+  [ -f "$OAF_DIR/$src" ] || continue
+  sed -i 's/NF_IP_PRI_FIRST/NF_IP6_PRI_FIRST/g; s/NF_IP_PRI_LAST/NF_IP6_PRI_LAST/g; s/NF_IP_PRI_CONNTRACK/NF_IP6_PRI_CONNTRACK/g' "$OAF_DIR/$src"
+  grep -q 'NF_IP_PRI_' "$OAF_DIR/$src" && { echo "ERROR: OAF $src 仍有 NF_IP_PRI_*"; exit 1; }
+done
+# Linux 6.x arm64 不再导出 strncpy 符号（内联实现），OAF 直接调用会 modpost undefined。
+# 注入自包含 static inline oaf_strncpy 并替换全部调用（语义等价，不依赖内核符号）。
+python3 - "$OAF_DIR" <<'PYEOF'
+import re, sys, os
+oaf_dir = sys.argv[1]
+helper = (
+    "/* OAF local strncpy: Linux 6.x arm64 no longer exports strncpy symbol; "
+    "self-contained inline, byte-for-byte equivalent to libc strncpy. */\n"
+    "static inline char *oaf_strncpy(char *dest, const char *src, unsigned long n)\n"
+    "{\n"
+    "\tchar *d = dest;\n"
+    "\tconst char *s = src;\n"
+    "\twhile (n && (*d++ = *s++)) n--;\n"
+    "\twhile (n--) *d++ = 0;\n"
+    "\treturn dest;\n"
+    "}\n"
+)
+for f in ("oaf/src/fwx_main.c", "oaf/src/fwx_client_fs.c", "oaf/src/fwx_utils.c"):
+    p = os.path.join(oaf_dir, f)
+    if not os.path.isfile(p):
+        continue
+    t = open(p, encoding="utf-8").read()
+    if "static inline char *oaf_strncpy" not in t:
+        m = re.search(r"^#include ", t, re.M)
+        pos = m.start() if m else 0
+        t = t[:pos] + helper + t[pos:]
+    t = re.sub(r"(?<![A-Za-z0-9_])strncpy\(", "oaf_strncpy(", t)
+    open(p, "w", encoding="utf-8").write(t)
+    assert "static inline char *oaf_strncpy" in t, f"helper 注入失败: {f}"
+    assert not re.search(r"(?<![A-Za-z0-9_])strncpy\(", t), f"仍有原生 strncpy: {f}"
+    print(f"OK: OAF {f} 已注入 oaf_strncpy inline")
+PYEOF
+
+echo "=== N1 内核：用官方 header 树外编 oaf.ko ==="
+KCFLAGS="-Wno-error=missing-prototypes -Wno-error=strict-prototypes -Wno-error=missing-declarations -Wno-error=unused-variable -Wno-error=declaration-after-statement -Wno-error=implicit-fallthrough -Wno-error=missing-braces -Wno-error=parentheses -Wno-error=format -Wno-error=implicit-function-declaration -Wno-frame-larger-than"
+make -C "$HDR_DIR" M="$OAF_SRC" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="$KCFLAGS" modules
+[ -f "$OAF_SRC/oaf.ko" ] || { echo "ERROR: OAF oaf.ko 外编未产出"; exit 1; }
+echo "OK: oaf.ko 外编成功"
+
+echo "=== N1 内核：解压官方 modules，注入 oaf.ko，重建依赖 ==="
+rm -rf "$WORK/modroot" && mkdir -p "$WORK/modroot"
+tar -xzf "$OFF_MODS" -C "$WORK/modroot"
+MODDIR="$WORK/modroot/$KVER"
+[ -d "$MODDIR" ] || { echo "ERROR: 官方 modules 包无 $KVER 目录"; exit 1; }
+# ★放子目录 kernel/net/netfilter/：packit 解压后执行
+#   `find . -name '*.ko' -exec ln -sf {} . \;` 在模块根建软链。若 oaf.ko 直接放根目录，
+#   该命令会对它做 `ln -sf ./oaf.ko .` 先删真文件再建自指死链 → modprobe 加载到坏链接。
+#   放子目录则 packit 正确在根建 oaf.ko → kernel/net/netfilter/oaf.ko 软链。
+mkdir -p "$MODDIR/kernel/net/netfilter"
+cp -f "$OAF_SRC/oaf.ko" "$MODDIR/kernel/net/netfilter/oaf.ko"
+rm -f "$MODDIR/build" "$MODDIR/source"
+( cd "$WORK/modroot" && depmod -b "$WORK/modroot" "$KVER" )
+grep -qi 'oaf' "$MODDIR/modules.dep" || { echo "ERROR: oaf.ko 未进 modules.dep"; exit 1; }
+echo "OK: oaf.ko 已注入官方 modules 并进 modules.dep: $(grep -i 'oaf' "$MODDIR/modules.dep" | head -2)"
+
+echo "=== N1 内核：产出 packit 所需三个 tarball（版本串与 KVER 完全一致）==="
+rm -rf "$WORK/kernel-out" && mkdir -p "$WORK/kernel-out/boot" "$WORK/kernel-out/dtb"
+cp -f "$WORK/official-boot/vmlinuz-$KVER" "$WORK/kernel-out/boot/vmlinuz-$KVER"
+cp -f "$WORK/official-boot/uInitrd-$KVER" "$WORK/kernel-out/boot/uInitrd-$KVER"
+# 归档属主写死 root:root：packit 用 sudo 在 vfat boot 分区 tar xzf，
+# runner 属主 uid1001 在 vfat 不支持 chown → Operation not permitted。
 tar -czf "$KPKG/boot-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
   -C "$WORK/kernel-out/boot" "vmlinuz-$KVER" "uInitrd-$KVER"
 tar -czf "$KPKG/modules-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
-  -C "$WORK/kernel-out/modules" "$KVER"
-DTB_LIST=$(find arch/arm64/boot/dts/amlogic -maxdepth 1 -name '*.dtb' -printf '%f ')
-[ -n "$DTB_LIST" ] || { echo "ERROR: 未编出 Amlogic dtb"; exit 1; }
+  -C "$WORK/modroot" "$KVER"
+rm -rf "$WORK/kernel-out/dtb" && mkdir -p "$WORK/kernel-out/dtb"
+tar -xzf "$OFF_DTBS" -C "$WORK/kernel-out/dtb"
 tar -czf "$KPKG/dtb-amlogic-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
-  -C arch/arm64/boot/dts/amlogic $DTB_LIST
+  -C "$WORK/kernel-out/dtb" .
 
+ls -lh "$KPKG"
 if [ -n "${GITHUB_ENV:-}" ]; then
   echo "KERNEL_VERSION=$KVER" >> "$GITHUB_ENV"
   echo "KERNEL_PKG_HOME=$KPKG" >> "$GITHUB_ENV"
 fi
-echo "=== N1 内核完成：$KVER（含 BTF + OAF oaf.ko）==="
+echo "=== N1 内核完成：官方 $KVER（含 BTF + OAF oaf.ko），vmlinuz/uInitrd/modules 版本全一致 ==="
