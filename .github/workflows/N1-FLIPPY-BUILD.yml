@@ -105,15 +105,9 @@ jobs:
           fi
           ls -la staging_dir/host/bin/ 2>/dev/null | grep -iE "po2lmo|jsmin" || echo "WARN: po2lmo 尚未生成（将由 luci-base/host 提供）"
 
-      - name: Build rootfs
-        working-directory: wrt
-        run: |
-          make -j"$(nproc)" || make -j1 V=s
-          ROOTFS=$(find bin/targets -name 'openwrt-armsr-armv8-generic-rootfs.tar.gz' | head -1)
-          [ -n "$ROOTFS" ] || { echo "ERROR: 未找到 rootfs.tar.gz"; exit 1; }
-          cp -f "$ROOTFS" "$GITHUB_WORKSPACE/n1-rootfs.tar.gz"
-          ls -lh "$GITHUB_WORKSPACE/n1-rootfs.tar.gz"
-
+      # ★kernel step 前置到 Build rootfs 之前（2026-11-30）：它只产出 kernel-pkg
+      #   到 workspace，不依赖 rootfs。放前面可让外编/OAF 相关失败在几分钟内暴露，
+      #   不必等 2~5 小时的 rootfs 全量编译跑完才发现（已踩 3 次，每次代价极高）。
       - name: Prepare Flippy official kernel package (BTF + OAF module)
         env:
           # 传给 N1-kernel.sh：查 ophub/kernel releases 时用 Bearer 认证，
@@ -125,6 +119,15 @@ jobs:
           # 仅用官方 header 外编 OAF 官方 oaf.ko 注入 modules。根治黑屏。
           bash Scripts/N1-kernel.sh "$GITHUB_WORKSPACE/kernel-work" "$GITHUB_WORKSPACE/kernel-pkg"
           ls -lh "$GITHUB_WORKSPACE/kernel-pkg"
+
+      - name: Build rootfs
+        working-directory: wrt
+        run: |
+          make -j"$(nproc)" || make -j1 V=s
+          ROOTFS=$(find bin/targets -name 'openwrt-armsr-armv8-generic-rootfs.tar.gz' | head -1)
+          [ -n "$ROOTFS" ] || { echo "ERROR: 未找到 rootfs.tar.gz"; exit 1; }
+          cp -f "$ROOTFS" "$GITHUB_WORKSPACE/n1-rootfs.tar.gz"
+          ls -lh "$GITHUB_WORKSPACE/n1-rootfs.tar.gz"
 
       - name: Package N1 image with Flippy packit
         run: |

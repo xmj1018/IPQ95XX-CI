@@ -162,33 +162,19 @@ for f in ("oaf/src/fwx_main.c", "oaf/src/fwx_client_fs.c", "oaf/src/fwx_utils.c"
     print(f"OK: OAF {f} 已注入 oaf_strncpy inline")
 PYEOF
 
-echo "=== N1 内核：下载 ophub 官方 GCC 15.2 工具链（与官方内核编译器一致）==="
+echo "=== N1 内核：用官方 header 树 + CI 交叉编译器外编 oaf.ko ==="
 # ★fix(2026-11-30 run 46360098265): 官方内核用 GCC 15.2.0 编，CI 自带的
-#   gcc-aarch64-linux-gnu 是 GCC 13 → 官方 header Makefile 的
-#   `-fmin-function-alignment=4`（GCC15 选项）不识别，外编 oaf.ko 必失败。
-#   正解：用 ophub/kernel 官方 toolchain release 的 GCC 15.2 交叉工具链编译，
-#   编译器版本与官方内核完全一致，从根本上消除版本不匹配（以官方为准）。
-TC_TGZ="arm-gnu-toolchain-15.2.rel1-x86_64-aarch64-none-linux-gnu.tar.xz"
-TC_URL="https://github.com/ophub/kernel/releases/download/toolchain/$TC_TGZ"
-curl --retry 3 --retry-delay 2 --retry-all-errors -fsSL "$TC_URL" -o "$WORK/$TC_TGZ" || {
-  echo "ERROR: 下载官方 GCC15.2 工具链失败"; exit 1; }
-rm -rf "$WORK/toolchain" && mkdir -p "$WORK/toolchain"
-tar -xf "$WORK/$TC_TGZ" -C "$WORK/toolchain"
-# 精确定位含 bin/aarch64-none-linux-gnu-gcc 的目录（不用 find maxdepth1|head，
-# 那会误取 toolchain 根目录自身）。
-TC_BIN=$(find "$WORK/toolchain" -type f -name 'aarch64-none-linux-gnu-gcc' -path '*/bin/*' \
-  -printf '%h/\n' | head -1)
-[ -n "$TC_BIN" ] && [ -x "${TC_BIN}gcc" ] || { echo "ERROR: 官方工具链 gcc 缺失"; exit 1; }
-echo "官方工具链: $("${TC_BIN}gcc" --version | head -1)"
-CROSS="${TC_BIN}"
-
-echo "=== N1 内核：用官方 header 树 + 官方工具链外编 oaf.ko ==="
-# 双保险：即便工具链已是 GCC15，也把函数对齐选项改为 cc-option 保护式写法，
-# 使 Makefile 在不同 GCC 版本下都能自适应（GCC15 仍认识 -falign-functions，无害）。
+#   gcc-aarch64-linux-gnu 是 GCC 13 → 官方 header Makefile 在
+#   CONFIG_CC_HAS_MIN_FUNCTION_ALIGNMENT=y 时无条件加 `-fmin-function-alignment=4`
+#   （GCC15 选项），GCC13 不识别，外编 oaf.ko 失败。
+#   正解（最小改动、零新增下载）：官方 Makefile 本就有 else 分支
+#   `-falign-functions=<n>`（GCC13 支持、语义等价），把 ifdef 改 ifndef 走兼容分支。
+#   不下载 152MB 官方工具链——那引入新故障点且拖慢编译（run 46378972661 教训）。
 sed -i 's/^ifdef CONFIG_CC_HAS_MIN_FUNCTION_ALIGNMENT$/ifndef CONFIG_CC_HAS_MIN_FUNCTION_ALIGNMENT/' "$HDR_DIR/Makefile"
 grep -q '^ifndef CONFIG_CC_HAS_MIN_FUNCTION_ALIGNMENT$' "$HDR_DIR/Makefile" || {
   echo "ERROR: GCC 函数对齐兼容补丁未生效"; exit 1; }
-echo "OK: header Makefile 函数对齐选项已加兼容保护"
+echo "OK: header Makefile 函数对齐选项已切 GCC13 兼容分支(-falign-functions)"
+CROSS="aarch64-linux-gnu-"
 KCFLAGS="-Wno-error=missing-prototypes -Wno-error=strict-prototypes -Wno-error=missing-declarations -Wno-error=unused-variable -Wno-error=declaration-after-statement -Wno-error=implicit-fallthrough -Wno-error=missing-braces -Wno-error=parentheses -Wno-error=format -Wno-error=implicit-function-declaration -Wno-frame-larger-than"
 make -C "$HDR_DIR" M="$OAF_SRC" ARCH=arm64 CROSS_COMPILE="$CROSS" KCFLAGS="$KCFLAGS" modules
 [ -f "$OAF_SRC/oaf.ko" ] || { echo "ERROR: OAF oaf.ko 外编未产出"; exit 1; }
