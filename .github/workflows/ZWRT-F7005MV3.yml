@@ -94,11 +94,16 @@ jobs:
               echo "ERROR: 必需包 $p 未选中，中止"
               echo "===== DIAG 1: .config 里 iStoreOS 相关行 ====="
               grep -iE "quickstart|istorex|luci-app-store|luci-lib-taskd|taskd|mount-utils|libuci-lua|CONFIG_PACKAGE_tar|CONFIG_PACKAGE_curl" .config || true
-              echo "===== DIAG 2: Kconfig 符号定义与依赖 ====="
-              for sp in luci-app-quickstart luci-app-store luci-app-istorex luci-lib-taskd taskd; do
+              echo "===== DIAG 2: Kconfig 符号定义与依赖（宽松匹配）====="
+              for sp in luci-app-quickstart luci-app-store luci-app-istorex luci-lib-taskd taskd tar; do
                 echo "--- config PACKAGE_$sp ---"
-                grep -A10 "^config PACKAGE_${sp}$" tmp/.config-package.in || echo "(无此 Kconfig 符号)"
+                grep -A10 "config PACKAGE_${sp}" tmp/.config-package.in | head -12 || echo "(无此 Kconfig 符号)"
               done
+              echo "===== DIAG 2b: .config 里 tar/前端包的 =y 与 not set ====="
+              grep -nE "CONFIG_PACKAGE_(tar|luci-app-store|luci-app-quickstart|luci-app-istorex|luci-lib-taskd|curl|mount-utils|libuci-lua)=" .config || true
+              grep -nE "# CONFIG_PACKAGE_(tar|luci-app-store|luci-app-quickstart|luci-app-istorex) is not set" .config || true
+              echo "===== DIAG 2c: tar 包源文件是否存在 ====="
+              ls -ld package/feeds/packages/tar feeds/packages/utils/tar package/tar 2>&1 || true
               echo "===== DIAG 3: 源码包目录是否存在 ====="
               ls -ld package/luci-app-quickstart package/luci-app-store package/luci-app-istorex \
                       package/luci-lib-taskd package/taskd 2>&1 || true
