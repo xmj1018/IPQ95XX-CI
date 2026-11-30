@@ -306,9 +306,15 @@ make -C "$HDR_DIR" M="$OAF_SRC" ARCH=arm64 CROSS_COMPILE="$CROSS" HOSTCC=gcc HOS
 echo "OK: oaf.ko 外编成功"
 
 echo "=== N1 内核：解压官方 modules，注入 oaf.ko，重建依赖 ==="
-rm -rf "$WORK/modroot" && mkdir -p "$WORK/modroot"
-tar -xzf "$OFF_MODS" -C "$WORK/modroot"
-MODDIR="$WORK/modroot/$KVER"
+# ★fix(2026-12-01 run 46539539041): depmod -b 的约定是 base/lib/modules/$KVER 布局。
+#   旧写法把官方 modules 包解压到 modroot/$KVER（直接打头），再 `depmod -b "$WORK/modroot"`
+#   → 硬找 modroot/lib/modules/$KVER → FATAL: could not search modules: No such file。
+#   正解：直接解压到 modroot/lib/modules/，让 MODDIR 天然 = depmod 期望路径；
+#   tarball 打包时从 lib/modules/ 取 $KVER 子目录，内部结构仍是 $KVER/ 打头，
+#   与 packit 的 `cd lib/modules && tar xzf modules.tgz` 契约完全一致。
+rm -rf "$WORK/modroot" && mkdir -p "$WORK/modroot/lib/modules"
+tar -xzf "$OFF_MODS" -C "$WORK/modroot/lib/modules"
+MODDIR="$WORK/modroot/lib/modules/$KVER"
 [ -d "$MODDIR" ] || { echo "ERROR: 官方 modules 包无 $KVER 目录"; exit 1; }
 # ★放子目录 kernel/net/netfilter/：packit 解压后执行
 #   `find . -name '*.ko' -exec ln -sf {} . \;` 在模块根建软链。若 oaf.ko 直接放根目录，
@@ -317,7 +323,7 @@ MODDIR="$WORK/modroot/$KVER"
 mkdir -p "$MODDIR/kernel/net/netfilter"
 cp -f "$OAF_SRC/oaf.ko" "$MODDIR/kernel/net/netfilter/oaf.ko"
 rm -f "$MODDIR/build" "$MODDIR/source"
-( cd "$WORK/modroot" && depmod -b "$WORK/modroot" "$KVER" )
+depmod -b "$WORK/modroot" "$KVER"
 grep -qi 'oaf' "$MODDIR/modules.dep" || { echo "ERROR: oaf.ko 未进 modules.dep"; exit 1; }
 echo "OK: oaf.ko 已注入官方 modules 并进 modules.dep: $(grep -i 'oaf' "$MODDIR/modules.dep" | head -2)"
 
@@ -330,7 +336,7 @@ cp -f "$WORK/official-boot/uInitrd-$KVER" "$WORK/kernel-out/boot/uInitrd-$KVER"
 tar -czf "$KPKG/boot-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
   -C "$WORK/kernel-out/boot" "vmlinuz-$KVER" "uInitrd-$KVER"
 tar -czf "$KPKG/modules-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
-  -C "$WORK/modroot" "$KVER"
+  -C "$WORK/modroot/lib/modules" "$KVER"
 rm -rf "$WORK/kernel-out/dtb" && mkdir -p "$WORK/kernel-out/dtb"
 tar -xzf "$OFF_DTBS" -C "$WORK/kernel-out/dtb"
 tar -czf "$KPKG/dtb-amlogic-$KVER.tar.gz" --owner=0 --group=0 --numeric-owner \
