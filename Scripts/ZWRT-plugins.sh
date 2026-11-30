@@ -26,6 +26,22 @@ else
   echo "WARN: 未找到 $UCI_DEF，跳过软件源修复（上游结构可能已变，需人工复核）"
 fi
 
+echo "=== F7005MV3: 左上角名牌改机型名 hostname ==="
+# Argon 左上角 brand 和浏览器标题都读系统 hostname（ubus system.board），
+# ZWRT 官方 config_generate 默认写死 ImmortalWrt，本机型 dts 无 hostname 覆盖，
+# 所以刷出来显示 ImmortalWrt。这里把默认值改成机型名 F7005MV3。
+# 只改 config_generate 的默认值：首次开机生成 /etc/config/system 时写入，
+# 不用运行时 uci-defaults 脚本（避开 HG5585F 改 IP 脚本把 list 覆盖坏的坑）。
+CFG_GEN="package/base-files/files/bin/config_generate"
+if [ -f "$CFG_GEN" ]; then
+  sed -i "s/\.hostname='ImmortalWrt'/.hostname='F7005MV3'/" "$CFG_GEN"
+  grep -q "hostname='F7005MV3'" "$CFG_GEN" || \
+    { echo "ERROR: hostname 名牌补丁未生效，中止"; exit 1; }
+  echo "OK: 左上角名牌 hostname 改为 F7005MV3"
+else
+  echo "ERROR: 未找到 $CFG_GEN，无法改名牌，中止"; exit 1
+fi
+
 echo "=== F7005MV3: 安装插件 feed（作者官方源）==="
 # honk 的 OpenWrt 集成包原作者就是 kenzok8（核心 daeuniverse/honk、Web Zakkaus/doona），
 # 非中间打包仓（已核实，与 HG5585F/N1 同款源）。
