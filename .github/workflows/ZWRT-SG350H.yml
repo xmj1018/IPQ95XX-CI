@@ -64,6 +64,33 @@ jobs:
           restore-keys: |
             zwrt-sg350h-dl-
 
+      - name: Build transition factory firmware (slim, for repartitioning)
+        # SG350H 从原厂改分区必须先用带 0x99999999 magic 的单文件过渡固件
+        # （initramfs-factory.bin）重写分区为 mtd-concat UBI 布局；之后全家桶
+        # sysupgrade-tar 才能被 platform.sh 接受。该镜像要塞进 32MiB kernel1
+        # slot（可用 31.5MiB），必须用上游精简包集单独编译——若用全家桶
+        # rootfs（47MB）会因超槽被 mkfw 拒绝。临时系统只在 RAM 跑，无需插件。
+        # ★必须先编它再注入插件：插件/全家桶配置会污染 kernel1 镜像导致超槽。
+        run: |
+          cd wrt
+          cp -f "$GITHUB_WORKSPACE/Config/ZWRT-SG350H-factory.config" .config
+          make defconfig
+          echo "=== 过渡固件配置校验 ==="
+          grep -q '^CONFIG_TARGET_ROOTFS_INITRAMFS=y' .config || { echo "ERROR: INITRAMFS 未开启，无法生成过渡固件"; exit 1; }
+          grep -q '^CONFIG_TARGET_zte_zx279133_DEVICE_star_sg350h=y' .config || { echo "ERROR: SG350H target 未选中"; exit 1; }
+          make download -j8
+          make -j$(nproc) || make -j1 V=s
+          mkdir -p "$GITHUB_WORKSPACE/firmware"
+          find bin/targets/zte/zx279133 -type f -name '*initramfs-factory*.bin' -printf '%p %s\n'
+          find bin/targets/zte/zx279133 -type f -name '*initramfs-factory*.bin' -exec cp -f {} "$GITHUB_WORKSPACE/firmware/" \;
+          ls -lh "$GITHUB_WORKSPACE/firmware/"
+          FACTORY_BIN=$(find "$GITHUB_WORKSPACE/firmware" -type f -name '*initramfs-factory*.bin' | head -1)
+          [ -n "$FACTORY_BIN" ] || { echo "ERROR: 过渡固件 initramfs-factory.bin 未生成"; exit 1; }
+          # 32MiB kernel1 slot 留 4 坏块后可用 31.5MiB；超了真机刷不进去
+          FACTORY_SZ=$(wc -c < "$FACTORY_BIN")
+          [ "$FACTORY_SZ" -lt 33030144 ] || { echo "ERROR: 过渡固件 $((FACTORY_SZ/1048576))MiB 超过 31.5MiB kernel1 可用空间"; exit 1; }
+          echo "OK: 过渡固件 $((FACTORY_SZ/1048576))MiB 已保存"
+
       - name: Add plugins (honk / Argon / OAF / iStoreOS, author official)
         run: |
           bash Scripts/ZWRT-SG350H-plugins.sh "$GITHUB_WORKSPACE/wrt"
@@ -125,10 +152,17 @@ jobs:
       - name: Collect firmware
         run: |
           echo "=== 产物列表 ==="
-          find wrt/bin/targets/zte/zx279133 -type f \( -name '*sysupgrade*.bin' -o -name '*.itb' -o -name '*initramfs-factory*.bin' \) -printf '%p %s\n'
+          find wrt/bin/targets/zte/zx279133 -type f -printf '%p %s\n'
           mkdir -p firmware
-          find wrt/bin/targets/zte/zx279133 -type f \( -name '*sysupgrade*.bin' -o -name '*.itb' -o -name '*initramfs-factory*.bin' \) -exec cp -f {} firmware/ \;
+          # 只收集全家桶正式固件；过渡固件已在第一步保存到 firmware/，不再覆盖
+          find wrt/bin/targets/zte/zx279133 -type f -name '*sysupgrade*.bin' -exec cp -f {} firmware/ \;
+          echo "=== 最终上传清单 ==="
           ls -lh firmware/
+          FACTORY_COUNT=$(find firmware -type f -name '*initramfs-factory*.bin' | wc -l)
+          SYSUPGRADE_COUNT=$(find firmware -type f -name '*sysupgrade*.bin' | wc -l)
+          [ "$FACTORY_COUNT" -ge 1 ] || { echo "ERROR: 过渡固件丢失"; exit 1; }
+          [ "$SYSUPGRADE_COUNT" -ge 1 ] || { echo "ERROR: 全家桶正式固件缺失"; exit 1; }
+          echo "OK: 过渡固件 + 全家桶正式固件齐全"
           echo "RELEASE_TAG=sg350h-$(date +%y%m%d-%H%M)${WRT_TAG:+-$WRT_TAG}" >> "$GITHUB_ENV"
 
       - name: Upload to Release
@@ -148,3 +182,10 @@ jobs:
             - 左上角名牌：SG350HWrt
             - 默认 IP：192.168.1.1（该机无 WiFi）
             - 配置：Config/ZWRT-SG350H.config
+
+            #### ⚠️ 刷机顺序（从原厂/未改分区机器刷，两步都不要勾「保留配置」）
+            1. **先刷 `*-initramfs-factory.bin`**（约 16MB，带 ZTE magic 的单文件过渡固件）。
+               它把原厂 OSGI 分区布局改造成 ImmortalWrt 的 mtd-concat UBI 布局；
+               跳过这步直接刷 sysupgrade 会报 `invalid ZTE ONU firmware magic image check failed`。
+            2. 机器重启进临时 LuCI 后，**再刷 `*-squashfs-sysupgrade.bin`**（约 55MB 全家桶正式固件）。
+            若机器已经是改好分区的 ImmortalWrt（`/proc/mtd` 有 `ubi` 分区），只需第 2 步。
