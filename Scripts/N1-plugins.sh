@@ -115,37 +115,20 @@ done
 for mk in luci-app-oaf/Makefile oaf/Makefile open-app-filter/Makefile; do
   [ -f "$OAF_DIR/$mk" ] || { echo "ERROR: OAF 官方包缺失 $mk"; exit 1; }
 done
-# ★家长控制能点开的前提：OAF 界面依赖 luci-lib-jsonc + luci-compat 必须在 luci feed 就位，
-# 缺任一个 make defconfig 会静默丢弃 luci-app-oaf → 首页家长控制卡片点开 404/空白。
+# ★OAF 界面依赖 luci-lib-jsonc + luci-compat 必须在 luci feed 就位，
+# 缺任一个 make defconfig 会静默丢弃 luci-app-oaf。
 for dep in luci-lib-jsonc luci-compat; do
   if ls -d package/feeds/luci/"$dep" >/dev/null 2>&1; then
     echo "OK: OAF 依赖 $dep 就位"
   else
-    echo "ERROR: OAF 依赖 $dep 不在 luci feed，家长控制界面会被丢弃，中止"; exit 1
+    echo "ERROR: OAF 依赖 $dep 不在 luci feed，luci-app-oaf 会被丢弃，中止"; exit 1
   fi
 done
-# 首页「家长控制」卡片跳 /admin/services/appfilter，destan19 官方 OAF 只注册
-# /admin/services/oaf。按 iStoreOS 25.12.6 官方实现补一个纯重定向节点：
-# appfilter = call(redirect_to_oaf) + leaf，302 到 /admin/services/oaf。
-# 不用 alias：alias 会在「服务」菜单多出一个重复的「家长控制」项（HG 已踩过这个坑）。
-mkdir -p "$OAF_DIR/luci-app-oaf/luasrc/controller"
-cat > "$OAF_DIR/luci-app-oaf/luasrc/controller/appfilter.lua" <<'APPFILTER_EOF'
--- 与 iStoreOS 25.12.6 官方 luci-app-oaf 的 appfilter 节点实现一致。
-module("luci.controller.appfilter", package.seeall)
-
-function index()
-    entry({"admin", "services", "appfilter"}, call("redirect_to_oaf")).leaf = true
-end
-
-function redirect_to_oaf(path, ...)
-    local newargs = {}
-    if path ~= nil then
-        newargs = {path == "user_list" and "users" or path == "user" and "whitelist" or path == "time" and "mac_filter" or path == "advance" and "advanced" or path, ...}
-    end
-    luci.http.redirect(luci.dispatcher.build_url("admin", "services", "oaf", unpack(newargs)))
-end
-APPFILTER_EOF
-echo "OK: 家长控制 appfilter=官方纯重定向 -> /admin/services/oaf（无重复菜单项）"
+# 首页/家长控制一律 iStoreOS 官方原样（2026-11-30 用户最终拍板）：
+# 不注入 appfilter.lua、不做任何重定向、不预置卡片，不做任何缝合修改。
+# 官方 OAF 只注册 /admin/services/oaf，官方 quickstart 首页显示什么就是什么，
+# 编译进去能显示官方首页即可；OAF 三包本体照官方源(destan19/OpenAppFilter)编译保留。
+echo "OK: OAF 官方源就位（destan19），首页/家长控制保持官方原样（不注入重定向）"
 
 echo "=== N1: 设 argon 为默认主题（HG 已验证：bootstrap 会按字母序抢回默认）==="
 find feeds/luci/collections -type f -name Makefile \
