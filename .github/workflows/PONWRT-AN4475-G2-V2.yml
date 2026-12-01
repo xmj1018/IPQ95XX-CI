@@ -1,0 +1,203 @@
+name: PONWRT-AN4475-G2-V2 (官方源码照搬+Honk+iStoreOS)
+
+# ★2026-12-02 定版：完全照搬 qwe-qaq 官方能开机配方
+#   - 源码 qwe-qaq/ponwrt@master（AN4475-G2 的 DTS 只在这里，pbs05 没有）
+#   - 配置 configs/fiberhome_an4475-g2.config（官方原版，仅末尾追加 Honk BTF + iStoreOS 包）
+#   - diy-part1.sh / diy-part2.sh / files 全套官方原版（仅 part1 末尾追加 Honk + iStoreOS 拉包）
+#   - 不做任何内核补丁叠加（上一版 59MB 启动不了的根因就是叠加 8 个 NPU 补丁 + 用错源码）
+#   - 不联网替换任何插件版本，全部作者官方源最新
+
+on:
+  workflow_dispatch:
+
+permissions: write-all
+
+env:
+  TZ: Asia/Shanghai
+  BUILD_ROOT: /workdir
+
+jobs:
+  build:
+    name: AN4475-G2-V2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout builder repo
+        uses: actions/checkout@v4
+
+      - name: Init environment
+        run: |
+          sudo mkdir -p "$BUILD_ROOT"
+          sudo chown "$USER":"$USER" "$BUILD_ROOT"
+          sudo swapoff -a 2>/dev/null || true
+          sudo rm -f /swapfile
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile && sudo swapon /swapfile
+          sudo -E apt-get -yqq update
+          sudo -E apt-get -yqq install build-essential clang llvm dwarves \
+            libssl-dev libelf-dev bc flex bison python3 python3-distutils \
+            xz-utils tar unzip zip zstd dos2unix ccache gettext \
+            rsync file wget curl git subversion 2>/dev/null || true
+          # ImmortalWrt 官方依赖脚本（含编译工具链所需全部包）
+          sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_environment.sh)' || true
+          sudo -E apt-get -yqq autoremove --purge || true
+          sudo -E apt-get -yqq clean || true
+          sudo -E timedatectl set-timezone "$TZ" || true
+          echo "=== 磁盘 ==="; df -hT
+
+      - name: Clone source (qwe-qaq/ponwrt, AN4475-G2 DTS 唯一可用源)
+        run: |
+          cd "$BUILD_ROOT"
+          git clone https://github.com/qwe-qaq/ponwrt.git -b master --single-branch --depth=1 openwrt
+          echo "UPSTREAM_COMMIT=$(git -C openwrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "commit: $(git -C openwrt rev-parse --short HEAD)"
+          # 硬校验：AN4475-G2 的板级 DTS 必须存在（pbs05 没有，这是上一版启动不了的根因）
+          DTS=$(find openwrt/target/linux/airoha -iname '*an4475*g2*.dts' | head -1)
+          if [ -z "$DTS" ]; then
+            echo "::error::qwe-qaq/ponwrt 里找不到 AN4475-G2 的 DTS，源码不对，中止"
+            exit 1
+          fi
+          echo "OK AN4475-G2 DTS: $DTS"
+
+      - name: Update & install feeds
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          echo "=== feeds.conf ==="; cat feeds.conf
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Pull plugins (diy-part1.sh + Honk + iStoreOS)
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          cp "$GITHUB_WORKSPACE/AN4475-V2/diy-part1.sh" ./diy-part1.sh
+          chmod +x ./diy-part1.sh
+          FTTR_PROFILE="fiberhome_an4475-g2" PROFILE="fiberhome_an4475-g2" \
+          ADD_FTTR=true ADD_FSL=true ADD_FMCS=false ADD_FMCS_FW=false \
+            ./diy-part1.sh
+
+      - name: Load config + overlay files + diy-part2
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          # files overlay（官方 files：时区/5G CN/温度/CPU）
+          [ -d "$GITHUB_WORKSPACE/AN4475-V2/files" ] && cp -r "$GITHUB_WORKSPACE/AN4475-V2/files" ./files || true
+          [ -d files/sbin ] && chmod +x files/sbin/* 2>/dev/null || true
+          [ -d files/etc/uci-defaults ] && chmod +x files/etc/uci-defaults/* 2>/dev/null || true
+
+          # ★AN4475-G2 自定义 overlay：hostname + SSID（沿用已验证的 an4475-files）
+          if [ -d "$GITHUB_WORKSPACE/an4475-files" ]; then
+            cp -af "$GITHUB_WORKSPACE/an4475-files/." ./files/
+            echo "OK 已叠加 an4475-files overlay"
+          fi
+          # 关键：绝不能有改 IP 的开机脚本（实测导致拿不到 IP）
+          [ ! -e ./files/etc/uci-defaults/50-lan-ip-by-board ] || {
+            echo "::error::发现残留 50-lan-ip-by-board 改IP脚本，中止"; exit 1; }
+
+          # 官方机型配置（末尾已追加 Honk BTF + iStoreOS 包）
+          cat "$GITHUB_WORKSPACE/AN4475-V2/configs/fiberhome_an4475-g2.config" >> .config
+          echo "OK 配置已加载: fiberhome_an4475-g2.config"
+
+          # 只保留 AN4475-G2 一个设备（照搬官方 Apply device profile，防止带出别的机型）
+          sed -i '/CONFIG_TARGET_DEVICE_/d; /^CONFIG_TARGET_MULTI_PROFILE=/d' .config
+          cat >> .config <<'PROFILE_EOF'
+CONFIG_TARGET_MULTI_PROFILE=y
+CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_fiberhome_an4475-g2=y
+CONFIG_TARGET_DEVICE_PACKAGES_airoha_an7581_DEVICE_fiberhome_an4475-g2=""
+PROFILE_EOF
+          echo "OK 已裁剪为单机型: fiberhome_an4475-g2"
+
+          # diy-part2.sh（时区 + 5G CN + 固件版本后缀）
+          cp "$GITHUB_WORKSPACE/AN4475-V2/diy-part2.sh" ./diy-part2.sh
+          chmod +x ./diy-part2.sh
+          FW_AUTHOR="xmj1018" ./diy-part2.sh
+
+      - name: defconfig + 关键包硬校验
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          cp "$GITHUB_WORKSPACE/AN4475-V2/scripts/defconfig.sh" ./defconfig.sh
+          chmod +x ./defconfig.sh
+          bash ./defconfig.sh "$PWD"
+
+          echo "=== 关键包校验 ==="
+          MISSING=""
+          # 官方能开机的核心链路
+          for p in kmod-airoha-xpon kmod-airoha-pon-frontend airoha-pond airoha-ponctl \
+                   luci-app-pon kmod-fiberhome-fsl openwrt-fttr luci-app-fttr \
+                   luci-app-ledpanel; do
+            grep -q "^CONFIG_PACKAGE_${p}=y" .config || MISSING="$MISSING $p"
+          done
+          # 无线驱动（用户重点：MT7990AN 必须有无线）
+          for p in kmod-mt76-core kmod-mt76-connac kmod-mt7996e kmod-mt7990-firmware \
+                   airoha-en7581-mt7996-npu-firmware wpad-openssl; do
+            grep -q "^CONFIG_PACKAGE_${p}=y" .config || MISSING="$MISSING $p"
+          done
+          # Honk + iStoreOS（用户本次追加）
+          for p in honk luci-app-honk luci-app-store luci-app-istorex \
+                   luci-app-quickstart quickstart taskd; do
+            grep -q "^CONFIG_PACKAGE_${p}=y" .config || MISSING="$MISSING $p"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::以下关键包 defconfig 后未选中:$MISSING"
+            echo "=== .config 中相关符号 ==="
+            grep -E "CONFIG_PACKAGE_(honk|luci-app-honk|kmod-mt7996e|kmod-fiberhome-fsl|quickstart|luci-app-store)=" .config || true
+            exit 1
+          fi
+          echo "OK 全部关键包就位（PON + FSL + 无线驱动 + Honk + iStoreOS）"
+          # BTF 校验（Honk 硬性要求）
+          grep -q "^CONFIG_KERNEL_DEBUG_INFO_BTF=y" .config || {
+            echo "::error::BTF 未开启，Honk 的 eBPF 加载不了"; exit 1; }
+          echo "OK BTF 已开启"
+
+      - name: Download sources
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          make download -j$(nproc) || { echo "::error::源码包下载失败"; exit 1; }
+
+      - name: Build firmware
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          set -o pipefail
+          mkdir -p logs
+          if make -j$(nproc) 2>&1 | tee logs/build.log; then
+            echo "########## BUILD OK ##########"
+          else
+            echo "########## BUILD FAILED ##########"
+            grep -nE "error:|ERROR:|\*\*\* .*Error [0-9]|unable to select|no such package" logs/build.log | tail -40 || true
+            tail -80 logs/build.log || true
+            exit 1
+          fi
+
+      - name: Collect firmware
+        run: |
+          cd "$BUILD_ROOT/openwrt"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          find bin/targets/airoha/an7581 -maxdepth 1 -type f \
+            \( -name '*an4475-g2*sysupgrade*.itb' -o -name 'sha256sums' -o -name 'profiles.json' \) \
+            -exec cp -v {} "$GITHUB_WORKSPACE/out/" \;
+          echo "=== 产物 ==="; ls -lh "$GITHUB_WORKSPACE/out/"
+          ITB=$(find "$GITHUB_WORKSPACE/out" -name '*an4475-g2*sysupgrade*.itb' | head -1)
+          [ -n "$ITB" ] || { echo "::error::未找到 AN4475-G2 sysupgrade.itb"; exit 1; }
+          echo "FW_SIZE=$(stat -c%s "$ITB")" >> "$GITHUB_ENV"
+          echo "FW_NAME=$(basename "$ITB")" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ponwrt-an4475-g2-v2
+          path: out/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="an4475g2-v2-$(date +%y%m%d-%H%M)"
+          gh release create "$TAG" out/* \
+            --repo "${{ github.repository }}" \
+            --title "PonWrt AN4475-G2 V2 (官方源码照搬 + Honk + iStoreOS)" \
+            --notes "源码 qwe-qaq/ponwrt@${UPSTREAM_COMMIT}（官方能开机配方）；配置 diy 脚本 files 全照搬官方，仅追加 Honk(BTF) + iStoreOS 官方源 + 无线驱动已在官方 config；无内核补丁叠加。固件 ${FW_NAME} (${FW_SIZE} 字节)。" \
+            --prerelease
