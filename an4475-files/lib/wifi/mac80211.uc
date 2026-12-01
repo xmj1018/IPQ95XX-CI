@@ -119,19 +119,19 @@ for (let phy_name, phy in wlan) {
 			defaults = null;
 
 		// FiberHome AN4475-G2 自定义无线（2026-12-01 用户定案）：
-		//   AN4475-G2-2.4G / AN4475-G2-5G（三频机型再加 -6G）
-		//   加密 psk2+ccmp、密码 buzhidao625896、无线默认开启（disabled=0）。
-		// 单机型，无 CT/CU 拆分；前缀固定 AN4475-G2，按 band 自动生成后缀。
-		let an_prefix = 'AN4475-G2';
-		let hg_ssid = `${an_prefix}-5G`;
+		//   上游 DTS 只有 band@0(2.4G) + band@1(5G)，本机是双频；6G 仅为防御分支。
+		//   AN4475-G2-2.4G / AN4475-G2-5G，加密 psk2+ccmp、密码 buzhidao625896、
+		//   无线默认开启（disabled=0）。单机型，无 CT/CU 拆分。
+		// SSID 写字面量而非模板拼接，便于 workflow 硬校验逐项核对。
+		let hg_ssid = 'AN4475-G2-5G';
 		let hg_enc = 'psk2+ccmp';
 		let hg_key = 'buzhidao625896';
 		if (band_name == '2g') {
-			hg_ssid = `${an_prefix}-2.4G`;
+			hg_ssid = 'AN4475-G2-2.4G';
 		} else if (band_name == '5g') {
-			hg_ssid = `${an_prefix}-5G`;
+			hg_ssid = 'AN4475-G2-5G';
 		} else if (band_name == '6g') {
-			hg_ssid = `${an_prefix}-6G`;
+			hg_ssid = 'AN4475-G2-6G';
 			hg_enc = 'owe';
 			hg_key = '';
 		}

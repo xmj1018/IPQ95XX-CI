@@ -296,8 +296,8 @@ jobs:
           echo "OK      LAN IP = 官方默认静态 192.168.1.1/24（config_generate，无改IP脚本）"
 
           # ★无线 SSID：overlay 用改好的 mac80211.uc 覆盖原文件（files/ 在镜像生成时优先级最高）。
-          #   首次开机生成无线配置时按 board 拆 SSID（CT 无中缀 / CU 带 -CU-）、
-          #   加密 psk2+ccmp、密码 buzhidao625896、disabled=0（开启）——与真机备份一致。
+          #   首次开机生成无线配置时按 band 拆 SSID（2.4G / 5G；6G 仅为防御分支，本机是双频）、
+          #   加密 psk2+ccmp、密码 buzhidao625896、disabled=0（开启）。单机型，无 CT/CU 拆分。
           SSID_UC="wrt/files/lib/wifi/mac80211.uc"
           [ -f "$SSID_UC" ] || { echo "ERROR: 缺 mac80211.uc overlay，SSID 无法生效，中止"; exit 1; }
           grep -q "AN4475-G2-2.4G" "$SSID_UC" && grep -q "AN4475-G2-5G" "$SSID_UC" && \
