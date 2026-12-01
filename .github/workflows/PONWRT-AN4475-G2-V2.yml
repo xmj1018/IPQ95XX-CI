@@ -36,14 +36,27 @@ jobs:
           sudo chmod 600 /swapfile
           sudo mkswap /swapfile && sudo swapon /swapfile
           sudo -E apt-get -yqq update
+          # ⚠ 绝不要带 python3-distutils：Ubuntu 24.04(Python 3.12) 已移除该包，
+          #   会让整条 apt-get install 事务失败，dos2unix 等连带没装上
+          #   （2026-12-02 run 46709143357 的 Pull plugins 就因此 exit 127）。
           sudo -E apt-get -yqq install build-essential clang llvm dwarves \
-            libssl-dev libelf-dev bc flex bison python3 python3-distutils \
-            xz-utils tar unzip zip zstd dos2unix ccache gettext \
+            libssl-dev libelf-dev bc flex bison python3 \
+            xz-utils tar unzip zip zstd ccache gettext \
             rsync file wget curl git subversion 2>/dev/null || true
           # ImmortalWrt 官方依赖脚本（含编译工具链所需全部包）
           sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_environment.sh)' || true
           sudo -E apt-get -yqq autoremove --purge || true
           sudo -E apt-get -yqq clean || true
+          # dos2unix 单独装；万一 apt 仍失败，放一个等价脚本到 /usr/local/bin
+          # （find -exec dos2unix 也能调用），后续所有 step 不再依赖 apt 成败。
+          sudo -E apt-get -yqq install dos2unix 2>/dev/null || true
+          if ! command -v dos2unix >/dev/null 2>&1; then
+            printf '%s\n' '#!/bin/sh' 'for f in "$@"; do' '[ -f "$f" ] || continue' \
+              'sed -i "s/\r$//" "$f"' 'done' | sudo tee /usr/local/bin/dos2unix >/dev/null
+            sudo chmod +x /usr/local/bin/dos2unix
+          fi
+          command -v dos2unix || { echo "::error::dos2unix 不可用，后续步骤会 exit 127"; exit 1; }
+          echo "dos2unix: $(command -v dos2unix)"
           sudo -E timedatectl set-timezone "$TZ" || true
           echo "=== 磁盘 ==="; df -hT
 
