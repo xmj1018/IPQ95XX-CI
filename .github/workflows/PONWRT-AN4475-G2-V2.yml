@@ -73,6 +73,7 @@ jobs:
         run: |
           cd "$BUILD_ROOT/openwrt"
           cp "$GITHUB_WORKSPACE/AN4475-V2/diy-part1.sh" ./diy-part1.sh
+          dos2unix ./diy-part1.sh
           chmod +x ./diy-part1.sh
           FTTR_PROFILE="fiberhome_an4475-g2" PROFILE="fiberhome_an4475-g2" \
           ADD_FTTR=true ADD_FSL=true ADD_FMCS=false ADD_FMCS_FW=false \
@@ -83,6 +84,10 @@ jobs:
           cd "$BUILD_ROOT/openwrt"
           # files overlay（官方 files：时区/5G CN/温度/CPU）
           [ -d "$GITHUB_WORKSPACE/AN4475-V2/files" ] && cp -r "$GITHUB_WORKSPACE/AN4475-V2/files" ./files || true
+          # ★统一转 LF：仓库里 shell 脚本/config 都是 CRLF，Linux 下执行会报
+          #   $'\r': command not found（files 里的脚本会打包进固件，开机就要跑）
+          find files -type f \( -path '*/sbin/*' -o -path '*/uci-defaults/*' -o -name '*.sh' \) \
+            -exec dos2unix {} + 2>/dev/null || true
           [ -d files/sbin ] && chmod +x files/sbin/* 2>/dev/null || true
           [ -d files/etc/uci-defaults ] && chmod +x files/etc/uci-defaults/* 2>/dev/null || true
 
@@ -91,25 +96,38 @@ jobs:
             cp -af "$GITHUB_WORKSPACE/an4475-files/." ./files/
             echo "OK 已叠加 an4475-files overlay"
           fi
+          # ★再统一转一次 LF：an4475-files 里的 uci-defaults 脚本 / mac80211.uc / config
+          #   全是 CRLF，不转会开机脚本失效 + SSID 解析异常
+          find files -type f \( -name '*.uc' -o -name '*.sh' -o -path '*/sbin/*' \
+            -o -path '*/uci-defaults/*' -o -path '*/config/*' -o -path '*/apk/*' \) \
+            -exec dos2unix {} + 2>/dev/null || true
           # 关键：绝不能有改 IP 的开机脚本（实测导致拿不到 IP）
           [ ! -e ./files/etc/uci-defaults/50-lan-ip-by-board ] || {
             echo "::error::发现残留 50-lan-ip-by-board 改IP脚本，中止"; exit 1; }
+          # 关键：SSID 与 hostname 必须随 overlay 生效
+          grep -q 'AN4475-G2-2.4G' ./files/lib/wifi/mac80211.uc && \
+          grep -q 'AN4475-G2-5G' ./files/lib/wifi/mac80211.uc && \
+          grep -q 'buzhidao625896' ./files/lib/wifi/mac80211.uc && \
+          grep -q "hostname 'AN4475-G2'" ./files/etc/config/system || {
+            echo "::error::overlay 的 AN4475-G2 SSID/hostname 校验失败"; exit 1; }
+          echo "OK overlay SSID/hostname 校验通过"
 
           # 官方机型配置（末尾已追加 Honk BTF + iStoreOS 包）
+          # ★必须 dos2unix：仓库里存的是 CRLF，Linux 下 Kconfig 会把 \r 当字符
+          dos2unix "$GITHUB_WORKSPACE/AN4475-V2/configs/fiberhome_an4475-g2.config"
           cat "$GITHUB_WORKSPACE/AN4475-V2/configs/fiberhome_an4475-g2.config" >> .config
           echo "OK 配置已加载: fiberhome_an4475-g2.config"
 
           # 只保留 AN4475-G2 一个设备（照搬官方 Apply device profile，防止带出别的机型）
           sed -i '/CONFIG_TARGET_DEVICE_/d; /^CONFIG_TARGET_MULTI_PROFILE=/d' .config
-          cat >> .config <<'PROFILE_EOF'
-CONFIG_TARGET_MULTI_PROFILE=y
-CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_fiberhome_an4475-g2=y
-CONFIG_TARGET_DEVICE_PACKAGES_airoha_an7581_DEVICE_fiberhome_an4475-g2=""
-PROFILE_EOF
+          echo 'CONFIG_TARGET_MULTI_PROFILE=y' >> .config
+          echo 'CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_fiberhome_an4475-g2=y' >> .config
+          echo 'CONFIG_TARGET_DEVICE_PACKAGES_airoha_an7581_DEVICE_fiberhome_an4475-g2=""' >> .config
           echo "OK 已裁剪为单机型: fiberhome_an4475-g2"
 
           # diy-part2.sh（时区 + 5G CN + 固件版本后缀）
           cp "$GITHUB_WORKSPACE/AN4475-V2/diy-part2.sh" ./diy-part2.sh
+          dos2unix ./diy-part2.sh
           chmod +x ./diy-part2.sh
           FW_AUTHOR="xmj1018" ./diy-part2.sh
 
@@ -117,6 +135,7 @@ PROFILE_EOF
         run: |
           cd "$BUILD_ROOT/openwrt"
           cp "$GITHUB_WORKSPACE/AN4475-V2/scripts/defconfig.sh" ./defconfig.sh
+          dos2unix ./defconfig.sh
           chmod +x ./defconfig.sh
           bash ./defconfig.sh "$PWD"
 
