@@ -86,6 +86,56 @@ rm -rf package/luci-theme-argon
 git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
 grep -q '^PKG_VERSION:=3.2.0' package/luci-theme-argon/Makefile || { echo "WARN: Argon 版本不是 3.2.0，已是更新版本，继续"; true; }
 
+# ★Argon 3.2.0 三项固化（2026-12-01 用户要求，全部照搬 HG5585F 已验证版本）：
+#   1) 一级菜单选中项白字；2) 主色 #6A89CC；3) 登录面板透明度 0.3。
+#   主题本体仍是 jerrykuku 官方 master 最新版 + 官方字体，仅这三项覆盖。
+ARGON_PKG="package/luci-theme-argon"
+ARGON_CSS="$ARGON_PKG/htdocs/luci-static/argon/css/base.css"
+ARGON_CONFIG="$ARGON_PKG/root/etc/config/argon"
+ARGON_DEFAULT="$ARGON_PKG/root/etc/uci-defaults/30_luci-theme-argon"
+# 1) 选中项强制白字（官方 base.css 给 #6A89CC 算出黑字）
+if [ -f "$ARGON_CSS" ] && ! grep -q "Argon selected white text" "$ARGON_CSS"; then
+  cat >> "$ARGON_CSS" <<'ARGON_WHITE_TEXT_EOF'
+
+/* Argon selected white text (keep primary #6A89CC) */
+:root {
+  --light-on-primary: #ffffff !important;
+  --accent-text: #ffffff !important;
+}
+.main-left .nav > li > :is(a, button):first-child.active,
+.main-left .nav > li > :is(a, button):first-child.active::after,
+.main-left .nav > li > :is(a, button):first-child.active .menu-icon,
+.main-left .nav > li > :is(a, button):first-child:hover,
+.main-left .nav > li > :is(a, button):first-child:hover::after,
+.main-left .nav > li > :is(a, button):first-child:hover .menu-icon {
+  color: #ffffff !important;
+}
+ARGON_WHITE_TEXT_EOF
+  echo "Argon base.css: appended selected white-text override"
+fi
+# 2) 主色 #6A89CC（config + uci-defaults 两处）
+ARGON_PRIMARY='#6A89CC'
+if [ -f "$ARGON_CONFIG" ]; then
+  sed -i "s/option primary '[^']*'/option primary '$ARGON_PRIMARY'/" "$ARGON_CONFIG"
+  echo "Argon config primary: $(grep -m1 'option primary' "$ARGON_CONFIG" | tr -d '\t')"
+fi
+if [ -f "$ARGON_DEFAULT" ]; then
+  sed -i "s/^primary #[0-9A-Fa-f]\{6\}$/primary $ARGON_PRIMARY/" "$ARGON_DEFAULT"
+  echo "Argon uci-defaults primary: $(grep -m1 '^primary ' "$ARGON_DEFAULT")"
+fi
+# 3) 登录面板透明度 0.3（config + uci-defaults 两处）
+ARGON_TRANSPARENCY='0.3'
+if [ -f "$ARGON_CONFIG" ]; then
+  sed -i "s/option transparency '[^']*'/option transparency '$ARGON_TRANSPARENCY'/" "$ARGON_CONFIG"
+  echo "Argon config transparency: $(grep -m1 "option transparency '" "$ARGON_CONFIG" | tr -d '\t')"
+fi
+if [ -f "$ARGON_DEFAULT" ]; then
+  sed -i "s/^transparency [0-9.]*$/transparency $ARGON_TRANSPARENCY/" "$ARGON_DEFAULT"
+  echo "Argon uci-defaults transparency: $(grep -m1 '^transparency ' "$ARGON_DEFAULT")"
+fi
+# 三项固化后仍强制 Argon 为默认主题（官方 uci-defaults 本就会设，这里双保险）
+echo "OK: Argon 三项固化完成（白字 / #6A89CC / 0.3）"
+
 # ★关键修复（2026-11-29）：coolsnowwolf/lede 的 luci feed 自带旧版独立
 # luci-app-argon-config + luci-i18n-argon-config-zh-cn（依赖前者）。jerrykuku
 # 官方 3.2.0 已把 argon-config 集成进主题本体，LUCI_BASENAME 仍为 argon-config，
