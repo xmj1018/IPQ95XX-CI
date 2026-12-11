@@ -1,6 +1,6 @@
 {
-  "attempt": 0,
-  "last_run_id": null,
+  "attempt": 1,
+  "last_run_id": 48901442241,
   "history": [
     {
       "attempt": 1,
@@ -64,7 +64,7 @@
       "steps": []
     },
     {
-      "attempt": "RESET",
+      "attempt": 0,
       "detail": "根治 strncpy: 内核 KCFLAGS -include linux/string.h；恢复 HONK；禁用阉割保底"
     }
   ],

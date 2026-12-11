@@ -73,7 +73,7 @@ def gen_status():
         lines.append("| 尝试 | run id | 失败类型 | 详情 |")
         lines.append("|---|---|---|---|")
         for h in hist:
-            lines.append("| %d | %s | %s | %s |" % (
+            lines.append("| %s | %s | %s | %s |" % (
                 h.get("attempt", "?"), h.get("run_id", "?"),
                 h.get("category", "?"), str(h.get("detail", ""))[:90].replace("|", "/")))
     else:
