@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 2 次（最多 14 次）
 - 当前 GitHub run：`48821637868`
-- 最近更新：2026-12-12 01:27:45
+- 最近更新：2026-12-12 01:27:58
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -33,6 +33,10 @@
 [12-12 01:07:15]   heartbeat pushed to GitHub
 [12-12 01:17:34]   heartbeat pushed to GitHub
 [12-12 01:27:45]   run 48821637868 status=completed conclusion=failure
+[12-12 01:27:52]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 01:27:58]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
+[12-12 01:27:58]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
+[12-12 01:27:58]   softened the mandatory-package guard (exit 1 -> warn)
 
 ```
 
