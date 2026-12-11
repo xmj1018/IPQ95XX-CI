@@ -211,3 +211,12 @@
 [12-12 07:44:53] === attempt 6 ===
 [12-12 07:44:53]   monitoring run 48896522443
 [12-12 07:44:56]   run 48896522443 status=completed conclusion=cancelled
+[12-12 07:45:02]   failed steps: []
+[12-12 07:45:04]   classified: CONFIG_GUARD_MISS | 缺包校验中止: PACKAGE_luci-app-honk, PACKAGE_honk
+[12-12 07:45:04]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: PACKAGE_luci-app-honk, PACKAGE_honk)
+[12-12 07:45:04]   guard already softened
+[12-12 07:45:04]   cooling down 120s before retry...
+[12-12 07:48:12] ========== BUILD GUARD START ==========
+[12-12 07:48:12] === attempt 7 ===
+[12-12 07:48:12]   monitoring run 48900811476
+[12-12 07:48:15]   run 48900811476 status=in_progress conclusion=None

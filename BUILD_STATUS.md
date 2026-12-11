@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 6 次（最多 14 次）
-- 当前 GitHub run：`48896522443`
-- 最近更新：2026-12-12 07:44:56
+- 本次尝试：第 7 次（最多 14 次）
+- 当前 GitHub run：`48900811476`
+- 最近更新：2026-12-12 07:48:15
 - 已降级插件：honk
 
 ## 失败与修复历史
@@ -17,6 +17,7 @@
 | 3 | 48868372158 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 4 | 48884082464 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 5 | 48896522443 | MANUAL_FIX | 强制 include linux/string.h 修复 strncpy；取消旧 run 重新编译 |
+| 6 | 48896522443 | CONFIG_GUARD_MISS | 缺包校验中止: PACKAGE_luci-app-honk, PACKAGE_honk |
 
 ---
 
@@ -237,6 +238,15 @@
 [12-12 07:44:53] === attempt 6 ===
 [12-12 07:44:53]   monitoring run 48896522443
 [12-12 07:44:56]   run 48896522443 status=completed conclusion=cancelled
+[12-12 07:45:02]   failed steps: []
+[12-12 07:45:04]   classified: CONFIG_GUARD_MISS | 缺包校验中止: PACKAGE_luci-app-honk, PACKAGE_honk
+[12-12 07:45:04]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: PACKAGE_luci-app-honk, PACKAGE_honk)
+[12-12 07:45:04]   guard already softened
+[12-12 07:45:04]   cooling down 120s before retry...
+[12-12 07:48:12] ========== BUILD GUARD START ==========
+[12-12 07:48:12] === attempt 7 ===
+[12-12 07:48:12]   monitoring run 48900811476
+[12-12 07:48:15]   run 48900811476 status=in_progress conclusion=None
 
 ```
 
