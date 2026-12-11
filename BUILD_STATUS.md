@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 4 次（最多 14 次）
 - 当前 GitHub run：`48884082464`
-- 最近更新：2026-12-12 07:15:22
+- 最近更新：2026-12-12 07:15:30
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -216,6 +216,12 @@
 [12-12 06:58:00]   heartbeat pushed to GitHub
 [12-12 07:08:16]   heartbeat pushed to GitHub
 [12-12 07:15:22]   run 48884082464 status=completed conclusion=failure
+[12-12 07:15:28]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 07:15:30]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-12 07:15:30]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-12 07:15:30]   mac80211 strncpy fix already present
+[12-12 07:15:30]   guard already softened
+[12-12 07:15:30]   attempt>=4: progressive downgrade of optional plugins to secure a firmware
 
 ```
 
