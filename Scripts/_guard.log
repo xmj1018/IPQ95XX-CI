@@ -80,3 +80,11 @@
 [12-12 01:35:34] === attempt 10/14 ===
 [12-12 01:35:35]   monitoring run 48821637868
 [12-12 01:35:36]   run 48821637868 status=completed conclusion=failure
+[12-12 01:35:42]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 01:35:44]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
+[12-12 01:35:44]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
+[12-12 01:35:44]   guard already softened
+[12-12 01:35:44]   cooling down 45s before retry...
+[12-12 01:36:29] === attempt 11/14 ===
+[12-12 01:36:30]   monitoring run 48821637868
+[12-12 01:36:31]   run 48821637868 status=completed conclusion=failure
