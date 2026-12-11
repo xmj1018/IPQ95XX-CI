@@ -3,10 +3,10 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 4 次（最多 14 次）
-- 当前 GitHub run：`48884082464`
-- 最近更新：2026-12-12 07:15:30
-- 已降级插件：无
+- 本次尝试：第 5 次（最多 14 次）
+- 当前 GitHub run：`48896522443`
+- 最近更新：2026-12-12 07:17:15
+- 已降级插件：honk
 
 ## 失败与修复历史
 
@@ -15,6 +15,7 @@
 | 1 | 48839534850 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 2 | 48854149613 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 3 | 48868372158 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| 4 | 48884082464 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -222,6 +223,12 @@
 [12-12 07:15:30]   mac80211 strncpy fix already present
 [12-12 07:15:30]   guard already softened
 [12-12 07:15:30]   attempt>=4: progressive downgrade of optional plugins to secure a firmware
+[12-12 07:15:35]   committed+pushed: guard: autofix MAC80211_STRNCPY (attempt 4) | synced log/status to GitHub
+[12-12 07:15:35]   cooling down 90s before retry...
+[12-12 07:17:05] === attempt 5 ===
+[12-12 07:17:05]   dispatching NEW run (previous attempt failed)...
+[12-12 07:17:14]   monitoring run 48896522443
+[12-12 07:17:15]   run 48896522443 status=in_progress conclusion=None
 
 ```
 
