@@ -197,22 +197,30 @@ echo "OK: MaoFan 主题就位并设为默认"
 # ------------------------------------------------------------
 # 7) mac80211 backports + Linux 7.3 / GCC14 编译修复（无线驱动必需）
 # 报错：net/mac80211/trace.h:1805 implicit declaration of 'strncpy'
-# 原因：内核头文件在 arm64 不再声明 strncpy，backports-6.18.55 用到，被 -Werror 升级为错误。
-# 修法：对 mac80211 的 EXTRA_CFLAGS 增加 -Wno-error（源码 make 时下载，故在此改 Makefile 模板）。
+# 真正原因：内核 Makefile 在 EXTRA_CFLAGS 之后追加 -Werror=implicit-function-declaration，
+#           所以单独加 -Wno-error 会被后面的 -Werror 覆盖，日志里仍是 error。
+# 正确修法：在 EXTRA_CFLAGS 里强制 -include linux/string.h，让 strncpy 有声明，从根本上消除隐式声明。
 # ------------------------------------------------------------
-echo "=== G7615V1: mac80211 strncpy -Werror relax（无线必需）==="
+echo "=== G7615V1: mac80211 strncpy forced-include fix（无线必需）==="
 M80211_MK="package/kernel/mac80211/Makefile"
 if [ -f "$M80211_MK" ]; then
+  # 老补丁升级：已有 -Wno-error 但没有强制 include 时补上
+  if grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" && \
+     ! grep -q -- '-include linux/string.h' "$M80211_MK"; then
+    sed -i 's#-Wno-error=implicit-function-declaration #-Wno-error=implicit-function-declaration -include linux/string.h #' "$M80211_MK"
+  fi
+  # 全新补丁：直接把 -Wno-error + -include 一起注入
   grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" || \
-    sed -i 's#EXTRA_CFLAGS="-I$(PKG_BUILD_DIR)/include#EXTRA_CFLAGS="-Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -I$(PKG_BUILD_DIR)/include#' "$M80211_MK"
-  if grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK"; then
-    echo "OK: mac80211 EXTRA_CFLAGS relaxed"
+    sed -i 's#EXTRA_CFLAGS="-I$(PKG_BUILD_DIR)/include#EXTRA_CFLAGS="-Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -include linux/string.h -I$(PKG_BUILD_DIR)/include#' "$M80211_MK"
+  if grep -q -- '-include linux/string.h' "$M80211_MK"; then
+    echo "OK: mac80211 EXTRA_CFLAGS forced-include linux/string.h"
   else
-    echo "ERROR: mac80211 EXTRA_CFLAGS 替换未命中（上游 Makefile 结构变了）"; exit 1
+    echo "ERROR: mac80211 EXTRA_CFLAGS 强制 include 替换未命中（上游 Makefile 结构变了）"; exit 1
   fi
 else
   echo "WARN: mac80211 Makefile 未找到（feeds 未装？），跳过"
 fi
 # MAC80211_STRNCPY_FIXED
+# MAC80211_FORCEINCLUDE_FIXED
 
 echo "=== G7615V1: 全部插件/补丁接入完成 ==="

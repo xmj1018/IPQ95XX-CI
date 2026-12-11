@@ -1,8 +1,65 @@
 {
-  "attempt": 0,
+  "attempt": 5,
   "last_run_id": null,
-  "history": [],
-  "downgraded": [],
+  "history": [
+    {
+      "attempt": 1,
+      "run_id": 48839534850,
+      "category": "MAC80211_STRNCPY",
+      "detail": "mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)",
+      "steps": [
+        [
+          "G7615V1 (ZX279132, Wi-Fi on)",
+          "Build firmware"
+        ]
+      ]
+    },
+    {
+      "attempt": 2,
+      "run_id": 48854149613,
+      "category": "MAC80211_STRNCPY",
+      "detail": "mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)",
+      "steps": [
+        [
+          "G7615V1 (ZX279132, Wi-Fi on)",
+          "Build firmware"
+        ]
+      ]
+    },
+    {
+      "attempt": 3,
+      "run_id": 48868372158,
+      "category": "MAC80211_STRNCPY",
+      "detail": "mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)",
+      "steps": [
+        [
+          "G7615V1 (ZX279132, Wi-Fi on)",
+          "Build firmware"
+        ]
+      ]
+    },
+    {
+      "attempt": 4,
+      "run_id": 48884082464,
+      "category": "MAC80211_STRNCPY",
+      "detail": "mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)",
+      "steps": [
+        [
+          "G7615V1 (ZX279132, Wi-Fi on)",
+          "Build firmware"
+        ]
+      ]
+    },
+    {
+      "attempt": 5,
+      "run_id": 48896522443,
+      "category": "MANUAL_FIX",
+      "detail": "强制 include linux/string.h 修复 strncpy；取消旧 run 重新编译"
+    }
+  ],
+  "downgraded": [
+    "honk"
+  ],
   "done": false,
   "fresh_start": true
 }
