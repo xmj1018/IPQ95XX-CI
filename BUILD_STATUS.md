@@ -3,28 +3,14 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 14 次（最多 14 次）
-- 当前 GitHub run：`即将触发`
-- 最近更新：2026-12-12 01:40:17
-- 已降级插件：honk
+- 本次尝试：第 1 次（最多 14 次）
+- 当前 GitHub run：`48839534850`
+- 最近更新：2026-12-12 01:44:11
+- 已降级插件：无
 
 ## 失败与修复历史
 
-| 尝试 | run id | 失败类型 | 详情 |
-|---|---|---|---|
-| 2 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 3 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 4 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 5 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 6 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 7 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 8 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 9 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 10 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 11 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 12 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 13 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
-| 14 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
+（暂无失败记录，当前编译正常进行中）
 
 ---
 
@@ -152,6 +138,12 @@
 [12-12 01:39:32]   guard already softened
 [12-12 01:39:32]   cooling down 45s before retry...
 [12-12 01:40:17] MAX ATTEMPTS REACHED without success; see history in C:\Users\xmj1018\WorkBuddy\2026-11-24-01-26-46\IPQ95XX-CI\Scripts\_guard_state.json
+[12-12 01:40:22]   committed+pushed: guard: MAX ATTEMPTS reached - needs manual review | synced log/status to GitHub
+[12-12 01:43:59] ========== BUILD GUARD START ==========
+[12-12 01:43:59] === attempt 1 ===
+[12-12 01:44:02]   dispatching NEW run (previous attempt failed)...
+[12-12 01:44:11]   monitoring run 48839534850
+[12-12 01:44:11]   run 48839534850 status=in_progress conclusion=None
 
 ```
 

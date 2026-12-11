@@ -118,3 +118,9 @@
 [12-12 01:39:32]   guard already softened
 [12-12 01:39:32]   cooling down 45s before retry...
 [12-12 01:40:17] MAX ATTEMPTS REACHED without success; see history in C:\Users\xmj1018\WorkBuddy\2026-11-24-01-26-46\IPQ95XX-CI\Scripts\_guard_state.json
+[12-12 01:40:22]   committed+pushed: guard: MAX ATTEMPTS reached - needs manual review | synced log/status to GitHub
+[12-12 01:43:59] ========== BUILD GUARD START ==========
+[12-12 01:43:59] === attempt 1 ===
+[12-12 01:44:02]   dispatching NEW run (previous attempt failed)...
+[12-12 01:44:11]   monitoring run 48839534850
+[12-12 01:44:11]   run 48839534850 status=in_progress conclusion=None
