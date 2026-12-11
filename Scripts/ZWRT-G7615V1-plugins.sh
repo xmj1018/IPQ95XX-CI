@@ -220,6 +220,23 @@ if [ -f "$M80211_MK" ]; then
 else
   echo "WARN: mac80211 Makefile 未找到（feeds 未装？），跳过"
 fi
+
+# ---- 根治：内核 kbuild 全局注入 linux/string.h ----
+# 上面改 package/kernel/mac80211/Makefile 的 EXTRA_CFLAGS 只作用于 backports 构建系统，
+# 但报错的 trace.o 由 linux-7.3.8/scripts/Makefile.build 编译，走内核 KBUILD_CFLAGS，
+# EXTRA_CFLAGS 传不进去，所以之前几次全部无效。KCFLAGS 是内核官方支持的环境变量注入点，
+# 一定会被追加到 KBUILD_CFLAGS，能从根本上消除 strncpy 隐式声明。
+echo "=== G7615V1: kernel KCFLAGS 强制 include linux/string.h（strncpy 根治）==="
+KDEFAULT_MK="include/kernel-defaults.mk"
+if [ -f "$KDEFAULT_MK" ]; then
+  grep -q -- '-include linux/string.h' "$KDEFAULT_MK" || \
+    echo 'export KCFLAGS += -include linux/string.h' >> "$KDEFAULT_MK"
+  grep -q -- '-include linux/string.h' "$KDEFAULT_MK" && \
+    echo "OK: kernel KCFLAGS += -include linux/string.h" || \
+    { echo "ERROR: kernel KCFLAGS 注入失败"; exit 1; }
+else
+  echo "ERROR: include/kernel-defaults.mk 未找到（源码结构变了）"; exit 1
+fi
 # MAC80211_STRNCPY_FIXED
 # MAC80211_FORCEINCLUDE_FIXED
 

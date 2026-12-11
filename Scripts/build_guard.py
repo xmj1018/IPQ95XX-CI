@@ -381,7 +381,9 @@ def apply_fix(state, category, detail):
         changed |= soften_guard()
 
     # Repeated failure on non-core plugin -> progressive downgrade to guarantee a firmware
-    if state["attempt"] >= 4 and not any(x in state.get("downgraded", []) for x in ["honk", "oaf"]):
+    # DISABLED by user: 用户明确要求保留 HONK/OAF/NPU 全部加速功能，禁止阉割保底。
+    # 编译失败必须修根因，不许通过关闭插件来"出个能用的固件"。
+    if False and state["attempt"] >= 4 and not any(x in state.get("downgraded", []) for x in ["honk", "oaf"]):
         log("  attempt>=4: progressive downgrade of optional plugins to secure a firmware")
         if "honk" not in state.get("downgraded", []):
             changed |= disable_packages(["honk", "luci-app-honk"], "DOWNGRADE")

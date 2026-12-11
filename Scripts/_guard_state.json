@@ -1,5 +1,5 @@
 {
-  "attempt": 5,
+  "attempt": 0,
   "last_run_id": null,
   "history": [
     {
@@ -55,11 +55,20 @@
       "run_id": 48896522443,
       "category": "MANUAL_FIX",
       "detail": "强制 include linux/string.h 修复 strncpy；取消旧 run 重新编译"
+    },
+    {
+      "attempt": 6,
+      "run_id": 48896522443,
+      "category": "CONFIG_GUARD_MISS",
+      "detail": "缺包校验中止: PACKAGE_luci-app-honk, PACKAGE_honk",
+      "steps": []
+    },
+    {
+      "attempt": "RESET",
+      "detail": "根治 strncpy: 内核 KCFLAGS -include linux/string.h；恢复 HONK；禁用阉割保底"
     }
   ],
-  "downgraded": [
-    "honk"
-  ],
+  "downgraded": [],
   "done": false,
   "fresh_start": true
 }
