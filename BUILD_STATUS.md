@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 7 次（最多 14 次）
+- 本次尝试：第 8 次（最多 14 次）
 - 当前 GitHub run：`48821637868`
-- 最近更新：2026-12-12 01:32:48
+- 最近更新：2026-12-12 01:33:44
 - 已降级插件：honk
 
 ## 失败与修复历史
@@ -17,6 +17,7 @@
 | 4 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 | 5 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 | 6 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
+| 7 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 
 ---
 
@@ -82,6 +83,14 @@
 [12-12 01:32:46] === attempt 7/14 ===
 [12-12 01:32:47]   monitoring run 48821637868
 [12-12 01:32:48]   run 48821637868 status=completed conclusion=failure
+[12-12 01:32:54]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 01:32:57]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
+[12-12 01:32:57]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
+[12-12 01:32:57]   guard already softened
+[12-12 01:32:57]   cooling down 45s before retry...
+[12-12 01:33:42] === attempt 8/14 ===
+[12-12 01:33:43]   monitoring run 48821637868
+[12-12 01:33:44]   run 48821637868 status=completed conclusion=failure
 
 ```
 
