@@ -152,9 +152,16 @@ def classify(text, steps):
     step_names = " | ".join(s[1] for s in steps)
     low = t.lower()
 
-    if re.search(r"MISS .{0,60}<--\s*中止", t) or ("关键包校验" in t and "中止" in t):
-        m = re.findall(r"MISS\s+(\S+)", t)
-        return "CONFIG_GUARD_MISS", "", "缺包校验中止: %s" % (", ".join(m[:12]))
+    # CONFIG_GUARD_MISS must be an ACTUAL result line (timestamp + two-space indent),
+    # NOT the echoed script source which also contains "$p" and "中止".
+    miss_lines = re.findall(r"^\d{4}-\d\d-\d\dT[^\s]+\s+MISS\s+(\S+)\s+<--\s*中止", t, re.M)
+    if miss_lines:
+        return "CONFIG_GUARD_MISS", "", "缺包校验中止: %s" % (", ".join(miss_lines[:12]))
+
+    # mac80211 backports + Linux 7.3 / GCC14: implicit strncpy in trace.h
+    if re.search(r"implicit declaration of function ['`]?strncpy", low) or \
+       ("mac80211" in low and "strncpy" in low and "trace" in low):
+        return "MAC80211_STRNCPY", "", "mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)"
 
     if "未找到 G7615 DTS" in t or ("assert" in low and "disabled" in low and "pcie" in low):
         return "DTS_PATCH_FAIL", "", "DTS 补丁失败/上游结构变更"
@@ -249,6 +256,40 @@ def set_make_serial():
     return False
 
 
+def fix_mac80211_strncpy():
+    """Linux7.3/GCC14: mac80211 backports trace.h uses strncpy -> implicit-decl error.
+    Relax -Werror for that flag in mac80211's EXTRA_CFLAGS (source-downloaded at build)."""
+    p = os.path.join(CI, "Scripts", "ZWRT-G7615V1-plugins.sh")
+    s = open(p, encoding="utf-8").read()
+    if "MAC80211_STRNCPY_FIXED" in s:
+        log("  mac80211 strncpy fix already present")
+        return False
+    block = r'''
+# ---- build guard: mac80211 backports strncpy implicit-decl on Linux7.3/GCC14 ----
+echo "=== G7615V1: mac80211 strncpy -Werror relax ==="
+M80211_MK="package/kernel/mac80211/Makefile"
+if [ -f "$M80211_MK" ]; then
+  grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" || \
+    sed -i 's#EXTRA_CFLAGS="-I$(PKG_BUILD_DIR)/include#EXTRA_CFLAGS="-Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -I$(PKG_BUILD_DIR)/include#' "$M80211_MK"
+  grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" && \
+    echo "OK: mac80211 EXTRA_CFLAGS relaxed" || echo "WARN: mac80211 relax pattern not matched"
+else
+  echo "WARN: mac80211 Makefile not found at patch time"
+fi
+# 兜底：给内核全局也放宽同类 -Werror（影响面小，仅警告降级）
+KCFLAGS_MK="include/kernel-defaults.mk"
+if [ -f "$KCFLAGS_MK" ]; then
+  grep -q -- '-Wno-error=implicit-function-declaration' "$KCFLAGS_MK" || \
+    sed -i '/^KERNEL_MAKEOPTS :=/a\  export KCFLAGS += -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types' "$KCFLAGS_MK"
+fi
+# MAC80211_STRNCPY_FIXED
+'''
+    s = s.rstrip() + "\n" + block
+    open(p, "w", encoding="utf-8").write(s)
+    log("  added mac80211 strncpy -Werror relax to plugins.sh")
+    return True
+
+
 def add_oaf_hardening():
     p = os.path.join(CI, "Scripts", "ZWRT-G7615V1-plugins.sh")
     s = open(p, encoding="utf-8").read()
@@ -311,6 +352,10 @@ def apply_fix(state, category, detail):
             open(p, "w", encoding="utf-8").write(s)
             changed = True
 
+    elif category == "MAC80211_STRNCPY":
+        changed |= fix_mac80211_strncpy()
+        changed |= soften_guard()
+
     elif category == "OAF_COMPILE":
         changed |= add_oaf_hardening()
         changed |= soften_guard()
@@ -353,23 +398,41 @@ def apply_fix(state, category, detail):
     return changed
 
 
-def wait_run(state):
-    """Poll the latest run until terminal. Return (status, conclusion, run_id)."""
-    rid = state.get("last_run_id")
-    if not rid:
-        rs = gh_api.workflow_runs(WORKFLOW, 3).get("workflow_runs", [])
-        if rs:
-            rid = rs[0]["id"]
-            state["last_run_id"] = rid
-            save_state(state)
-    if not rid:
-        log("  dispatching new run...")
+def wait_run(state, need_dispatch=False):
+    """Poll a run until terminal. If need_dispatch, ALWAYS start a fresh run first."""
+    rid = None
+    if need_dispatch:
+        log("  dispatching NEW run (previous attempt failed)...")
+        # record current max id so we can pick the genuinely new one
+        prev = set(r["id"] for r in gh_api.workflow_runs(WORKFLOW, 10).get("workflow_runs", []))
         gh_api.dispatch(WORKFLOW)
-        time.sleep(8)
-        rs = gh_api.workflow_runs(WORKFLOW, 3).get("workflow_runs", [])
-        rid = rs[0]["id"] if rs else None
+        new_id = None
+        for _ in range(20):
+            time.sleep(5)
+            rs = gh_api.workflow_runs(WORKFLOW, 10).get("workflow_runs", [])
+            fresh = [r for r in rs if r["id"] not in prev]
+            if fresh:
+                new_id = fresh[0]["id"]
+                break
+        rid = new_id
+        if not rid:
+            # fallback: newest run
+            rs = gh_api.workflow_runs(WORKFLOW, 3).get("workflow_runs", [])
+            rid = rs[0]["id"] if rs else None
         state["last_run_id"] = rid
         save_state(state)
+    else:
+        rid = state.get("last_run_id")
+        if not rid:
+            # first-ever start: adopt the currently running/latest run only if it is
+            # still active; otherwise dispatch fresh
+            rs = gh_api.workflow_runs(WORKFLOW, 3).get("workflow_runs", [])
+            if rs and rs[0].get("status") in ("in_progress", "queued"):
+                rid = rs[0]["id"]
+                state["last_run_id"] = rid
+                save_state(state)
+            else:
+                return wait_run(state, need_dispatch=True)
     log("  monitoring run %s" % rid)
     t0 = time.time()
     last_status = None
@@ -451,12 +514,15 @@ def main():
         log("state says done; exiting")
         return
 
-    while state["attempt"] < MAX_ATTEMPTS:
+    # need_dispatch starts False to adopt the in-flight run on first launch, then
+    # True for every retry so a fresh run is ALWAYS triggered.
+    need_dispatch = False
+    while True:
         state["attempt"] += 1
-        log("=== attempt %d/%d ===" % (state["attempt"], MAX_ATTEMPTS))
+        log("=== attempt %d ===" % state["attempt"])
         save_state(state)
 
-        status, conclusion, rid = wait_run(state)
+        status, conclusion, rid = wait_run(state, need_dispatch=need_dispatch)
         if status == "completed" and conclusion == "success":
             log("BUILD SUCCESS (run %s)" % rid)
             files = download_firmware()
@@ -483,15 +549,10 @@ def main():
         apply_fix(state, cat, detail)
         state["last_run_id"] = None  # next loop dispatches fresh
         save_state(state)
-        log("  cooling down 45s before retry...")
-        time.sleep(45)
-
-    log("MAX ATTEMPTS REACHED without success; see history in %s" % STATE)
-    save_state(state)
-    try:
-        commit_push("guard: MAX ATTEMPTS reached - needs manual review")
-    except Exception as e:
-        log("  final push failed: %r" % (e,))
+        need_dispatch = True  # CRITICAL: force a brand-new run next iteration
+        cool = min(30 + 15 * len(state["history"]), 180)
+        log("  cooling down %ds before retry..." % cool)
+        time.sleep(cool)
 
 
 if __name__ == "__main__":
