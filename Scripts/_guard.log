@@ -1,0 +1,8 @@
+[12-12 00:10:11] ========== BUILD GUARD START ==========
+[12-12 00:10:11] === attempt 1/14 ===
+[12-12 00:10:11]   monitoring run 48821637868
+[12-12 00:10:15]   run 48821637868 status=in_progress conclusion=None
+[12-12 00:25:19] ========== BUILD GUARD START ==========
+[12-12 00:25:19] === attempt 2/14 ===
+[12-12 00:25:19]   monitoring run 48821637868
+[12-12 00:25:22]   run 48821637868 status=in_progress conclusion=None
