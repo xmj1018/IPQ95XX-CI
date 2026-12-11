@@ -4,8 +4,8 @@
 
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 14 次（最多 14 次）
-- 当前 GitHub run：`48821637868`
-- 最近更新：2026-12-12 01:39:22
+- 当前 GitHub run：`即将触发`
+- 最近更新：2026-12-12 01:40:17
 - 已降级插件：honk
 
 ## 失败与修复历史
@@ -24,6 +24,7 @@
 | 11 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 | 12 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 | 13 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
+| 14 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 
 ---
 
@@ -145,6 +146,12 @@
 [12-12 01:39:19] === attempt 14/14 ===
 [12-12 01:39:21]   monitoring run 48821637868
 [12-12 01:39:22]   run 48821637868 status=completed conclusion=failure
+[12-12 01:39:28]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 01:39:32]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
+[12-12 01:39:32]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
+[12-12 01:39:32]   guard already softened
+[12-12 01:39:32]   cooling down 45s before retry...
+[12-12 01:40:17] MAX ATTEMPTS REACHED without success; see history in C:\Users\xmj1018\WorkBuddy\2026-11-24-01-26-46\IPQ95XX-CI\Scripts\_guard_state.json
 
 ```
 
