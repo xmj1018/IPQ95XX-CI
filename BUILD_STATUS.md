@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 5 次（最多 14 次）
+- 本次尝试：第 6 次（最多 14 次）
 - 当前 GitHub run：`48896522443`
-- 最近更新：2026-12-12 07:37:47
+- 最近更新：2026-12-12 07:44:56
 - 已降级插件：honk
 
 ## 失败与修复历史
@@ -16,6 +16,7 @@
 | 2 | 48854149613 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 3 | 48868372158 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 4 | 48884082464 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| 5 | 48896522443 | MANUAL_FIX | 强制 include linux/string.h 修复 strncpy；取消旧 run 重新编译 |
 
 ---
 
@@ -231,6 +232,11 @@
 [12-12 07:17:15]   run 48896522443 status=in_progress conclusion=None
 [12-12 07:17:25]   heartbeat pushed to GitHub
 [12-12 07:27:36]   heartbeat pushed to GitHub
+[12-12 07:37:52]   heartbeat pushed to GitHub
+[12-12 07:44:53] ========== BUILD GUARD START ==========
+[12-12 07:44:53] === attempt 6 ===
+[12-12 07:44:53]   monitoring run 48896522443
+[12-12 07:44:56]   run 48896522443 status=completed conclusion=cancelled
 
 ```
 
