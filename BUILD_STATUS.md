@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 3 次（最多 14 次）
-- 当前 GitHub run：`48868372158`
-- 最近更新：2026-12-12 05:55:02
+- 本次尝试：第 4 次（最多 14 次）
+- 当前 GitHub run：`48884082464`
+- 最近更新：2026-12-12 05:56:34
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -14,6 +14,7 @@
 |---|---|---|---|
 | 1 | 48839534850 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 2 | 48854149613 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| 3 | 48868372158 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -195,6 +196,16 @@
 [12-12 05:35:39]   heartbeat pushed to GitHub
 [12-12 05:45:52]   heartbeat pushed to GitHub
 [12-12 05:55:02]   run 48868372158 status=completed conclusion=failure
+[12-12 05:55:07]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 05:55:10]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-12 05:55:10]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-12 05:55:10]   mac80211 strncpy fix already present
+[12-12 05:55:10]   guard already softened
+[12-12 05:55:10]   cooling down 75s before retry...
+[12-12 05:56:25] === attempt 4 ===
+[12-12 05:56:25]   dispatching NEW run (previous attempt failed)...
+[12-12 05:56:33]   monitoring run 48884082464
+[12-12 05:56:34]   run 48884082464 status=queued conclusion=None
 
 ```
 
