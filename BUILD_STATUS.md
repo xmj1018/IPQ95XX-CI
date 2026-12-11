@@ -3,14 +3,16 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 2 次（最多 14 次）
+- 本次尝试：第 3 次（最多 14 次）
 - 当前 GitHub run：`48821637868`
-- 最近更新：2026-12-12 01:27:58
+- 最近更新：2026-12-12 01:28:51
 - 已降级插件：无
 
 ## 失败与修复历史
 
-（暂无失败记录，当前编译正常进行中）
+| 尝试 | run id | 失败类型 | 详情 |
+|---|---|---|---|
+| 2 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 
 ---
 
@@ -37,6 +39,11 @@
 [12-12 01:27:58]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
 [12-12 01:27:58]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
 [12-12 01:27:58]   softened the mandatory-package guard (exit 1 -> warn)
+[12-12 01:28:03]   committed+pushed: guard: autofix CONFIG_GUARD_MISS (attempt 2) | synced log/status to GitHub
+[12-12 01:28:03]   cooling down 45s before retry...
+[12-12 01:28:48] === attempt 3/14 ===
+[12-12 01:28:49]   monitoring run 48821637868
+[12-12 01:28:51]   run 48821637868 status=completed conclusion=failure
 
 ```
 

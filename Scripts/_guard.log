@@ -17,3 +17,8 @@
 [12-12 01:27:58]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
 [12-12 01:27:58]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
 [12-12 01:27:58]   softened the mandatory-package guard (exit 1 -> warn)
+[12-12 01:28:03]   committed+pushed: guard: autofix CONFIG_GUARD_MISS (attempt 2) | synced log/status to GitHub
+[12-12 01:28:03]   cooling down 45s before retry...
+[12-12 01:28:48] === attempt 3/14 ===
+[12-12 01:28:49]   monitoring run 48821637868
+[12-12 01:28:51]   run 48821637868 status=completed conclusion=failure
