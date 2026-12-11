@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 3 次（最多 14 次）
+- 本次尝试：第 4 次（最多 14 次）
 - 当前 GitHub run：`48821637868`
-- 最近更新：2026-12-12 01:28:51
+- 最近更新：2026-12-12 01:29:49
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -13,6 +13,7 @@
 | 尝试 | run id | 失败类型 | 详情 |
 |---|---|---|---|
 | 2 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
+| 3 | 48821637868 | CONFIG_GUARD_MISS | 缺包校验中止: $p |
 
 ---
 
@@ -44,6 +45,14 @@
 [12-12 01:28:48] === attempt 3/14 ===
 [12-12 01:28:49]   monitoring run 48821637868
 [12-12 01:28:51]   run 48821637868 status=completed conclusion=failure
+[12-12 01:28:57]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 01:29:03]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
+[12-12 01:29:03]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
+[12-12 01:29:03]   guard already softened
+[12-12 01:29:03]   cooling down 45s before retry...
+[12-12 01:29:48] === attempt 4/14 ===
+[12-12 01:29:48]   monitoring run 48821637868
+[12-12 01:29:49]   run 48821637868 status=completed conclusion=failure
 
 ```
 
