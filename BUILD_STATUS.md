@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 1 次（最多 14 次）
 - 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 12:22:48
+- 最近更新：2026-12-12 12:33:13
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -29,35 +29,7 @@
 
 ```
 
-45s before retry...
-[12-12 01:30:51] === attempt 5/14 ===
-[12-12 01:30:53]   monitoring run 48821637868
-[12-12 01:30:54]   run 48821637868 status=completed conclusion=failure
-[12-12 01:30:59]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:31:03]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:31:03]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:31:03]   guard already softened
-[12-12 01:31:03]   cooling down 45s before retry...
-[12-12 01:31:48] === attempt 6/14 ===
-[12-12 01:31:49]   monitoring run 48821637868
-[12-12 01:31:50]   run 48821637868 status=completed conclusion=failure
-[12-12 01:31:56]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:32:01]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:32:01]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:32:01]   guard already softened
-[12-12 01:32:01]   cooling down 45s before retry...
-[12-12 01:32:46] === attempt 7/14 ===
-[12-12 01:32:47]   monitoring run 48821637868
-[12-12 01:32:48]   run 48821637868 status=completed conclusion=failure
-[12-12 01:32:54]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:32:57]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:32:57]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:32:57]   guard already softened
-[12-12 01:32:57]   cooling down 45s before retry...
-[12-12 01:33:42] === attempt 8/14 ===
-[12-12 01:33:43]   monitoring run 48821637868
-[12-12 01:33:44]   run 48821637868 status=completed conclusion=failure
-[12-12 01:33:49]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+49]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
 [12-12 01:33:53]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
 [12-12 01:33:53]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
 [12-12 01:33:53]   guard already softened
@@ -307,6 +279,15 @@
 [12-12 12:20:12]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:21:30]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:22:48]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:22:48]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
+[12-12 12:24:06]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:25:24]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:26:42]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:28:01]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:29:19]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:30:37]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:31:55]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:33:13]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 
 ```
 
