@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 1 次（最多 14 次）
 - 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 12:33:13
+- 最近更新：2026-12-12 12:43:50
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -29,33 +29,7 @@
 
 ```
 
-49]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:33:53]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:33:53]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:33:53]   guard already softened
-[12-12 01:33:53]   cooling down 45s before retry...
-[12-12 01:34:38] === attempt 9/14 ===
-[12-12 01:34:39]   monitoring run 48821637868
-[12-12 01:34:41]   run 48821637868 status=completed conclusion=failure
-[12-12 01:34:46]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:34:49]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:34:49]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:34:49]   guard already softened
-[12-12 01:34:49]   cooling down 45s before retry...
-[12-12 01:35:34] === attempt 10/14 ===
-[12-12 01:35:35]   monitoring run 48821637868
-[12-12 01:35:36]   run 48821637868 status=completed conclusion=failure
-[12-12 01:35:42]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:35:44]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:35:44]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:35:44]   guard already softened
-[12-12 01:35:44]   cooling down 45s before retry...
-[12-12 01:36:29] === attempt 11/14 ===
-[12-12 01:36:30]   monitoring run 48821637868
-[12-12 01:36:31]   run 48821637868 status=completed conclusion=failure
-[12-12 01:36:36]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:36:39]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:36:39]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
+SS (缺包校验中止: $p)
 [12-12 01:36:39]   guard already softened
 [12-12 01:36:39]   cooling down 45s before retry...
 [12-12 01:37:24] === attempt 12/14 ===
@@ -288,6 +262,15 @@
 [12-12 12:30:37]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:31:55]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:33:13]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:33:13]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
+[12-12 12:34:31]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:35:49]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:37:07]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:38:25]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:39:43]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:41:01]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:42:19]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:43:50]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 
 ```
 
