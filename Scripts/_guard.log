@@ -357,3 +357,13 @@
 [12-12 13:10:52]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 13:12:10]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 13:13:12]   run 48924370883 status=completed conclusion=failure
+[12-12 13:13:18]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 13:14:53]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-12 13:14:53]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-12 13:14:53]   mac80211 strncpy fix already present
+[12-12 13:14:53]   guard already softened
+[12-12 13:14:53]   cooling down 180s before retry...
+[12-12 13:17:53] === attempt 2 ===
+[12-12 13:17:53]   dispatching NEW run (previous attempt failed)...
+[12-12 13:18:11]   monitoring run 48935445003
+[12-12 13:18:12]   run 48935445003 status=in_progress conclusion=None

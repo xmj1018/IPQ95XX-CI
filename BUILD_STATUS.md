@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 1 次（最多 14 次）
-- 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 13:13:12
+- 本次尝试：第 2 次（最多 14 次）
+- 当前 GitHub run：`48935445003`
+- 最近更新：2026-12-12 13:18:12
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -22,6 +22,7 @@
 | 2 | 48901442241 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 3 | 48911462190 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | RESET | - | MANUAL_FIX | 源码级 strncpy include 已固化进 workflow，重置守护重新派发 |
+| 1 | 48924370883 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -29,18 +30,7 @@
 
 ```
 
-12 04:34:24]   heartbeat pushed to GitHub
-[12-12 04:44:37]   heartbeat pushed to GitHub
-[12-12 04:54:50]   heartbeat pushed to GitHub
-[12-12 05:05:03]   heartbeat pushed to GitHub
-[12-12 05:15:15]   heartbeat pushed to GitHub
-[12-12 05:25:27]   heartbeat pushed to GitHub
-[12-12 05:35:39]   heartbeat pushed to GitHub
-[12-12 05:45:52]   heartbeat pushed to GitHub
-[12-12 05:55:02]   run 48868372158 status=completed conclusion=failure
-[12-12 05:55:07]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 05:55:10]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
-[12-12 05:55:10]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+C80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
 [12-12 05:55:10]   mac80211 strncpy fix already present
 [12-12 05:55:10]   guard already softened
 [12-12 05:55:10]   cooling down 75s before retry...
@@ -223,6 +213,16 @@
 [12-12 13:10:52]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 13:12:10]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 13:13:12]   run 48924370883 status=completed conclusion=failure
+[12-12 13:13:18]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 13:14:53]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-12 13:14:53]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-12 13:14:53]   mac80211 strncpy fix already present
+[12-12 13:14:53]   guard already softened
+[12-12 13:14:53]   cooling down 180s before retry...
+[12-12 13:17:53] === attempt 2 ===
+[12-12 13:17:53]   dispatching NEW run (previous attempt failed)...
+[12-12 13:18:11]   monitoring run 48935445003
+[12-12 13:18:12]   run 48935445003 status=in_progress conclusion=None
 
 ```
 
