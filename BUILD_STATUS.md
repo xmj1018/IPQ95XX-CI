@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 1 次（最多 14 次）
 - 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 12:01:58
+- 最近更新：2026-12-12 12:12:23
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -29,21 +29,7 @@
 
 ```
 
-[12-12 00:10:11] ========== BUILD GUARD START ==========
-[12-12 00:10:11] === attempt 1/14 ===
-[12-12 00:10:11]   monitoring run 48821637868
-[12-12 00:10:15]   run 48821637868 status=in_progress conclusion=None
-[12-12 00:25:19] ========== BUILD GUARD START ==========
-[12-12 00:25:19] === attempt 2/14 ===
-[12-12 00:25:19]   monitoring run 48821637868
-[12-12 00:25:22]   run 48821637868 status=in_progress conclusion=None
-[12-12 00:25:38]   heartbeat pushed to GitHub
-[12-12 00:36:12]   heartbeat pushed to GitHub
-[12-12 00:46:33]   heartbeat pushed to GitHub
-[12-12 00:56:55]   heartbeat pushed to GitHub
-[12-12 01:07:15]   heartbeat pushed to GitHub
-[12-12 01:17:34]   heartbeat pushed to GitHub
-[12-12 01:27:45]   run 48821637868 status=completed conclusion=failure
+usion=failure
 [12-12 01:27:52]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
 [12-12 01:27:58]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
 [12-12 01:27:58]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
@@ -327,6 +313,15 @@
 [12-12 11:58:21]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:00:40]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:01:58]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:01:59]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
+[12-12 12:03:17]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:04:35]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:05:53]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:07:11]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:08:29]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:09:47]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:11:05]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:12:23]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 
 ```
 
