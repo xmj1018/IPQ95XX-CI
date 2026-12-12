@@ -272,3 +272,13 @@
 [12-12 10:57:24]   heartbeat pushed to GitHub
 [12-12 11:07:42]   heartbeat pushed to GitHub
 [12-12 11:08:42]   run 48911462190 status=completed conclusion=failure
+[12-12 11:08:48]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 11:08:53]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-12 11:08:53]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-12 11:08:53]   mac80211 strncpy fix already present
+[12-12 11:08:53]   guard already softened
+[12-12 11:08:53]   cooling down 165s before retry...
+[12-12 11:11:38] === attempt 4 ===
+[12-12 11:11:38]   dispatching NEW run (previous attempt failed)...
+[12-12 11:11:55]   monitoring run 48923671581
+[12-12 11:11:55]   run 48923671581 status=in_progress conclusion=None
