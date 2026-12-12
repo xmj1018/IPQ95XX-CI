@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 4 次（最多 14 次）
-- 当前 GitHub run：`48923671581`
-- 最近更新：2026-12-12 11:12:00
+- 本次尝试：第 1 次（最多 14 次）
+- 当前 GitHub run：`48924370883`
+- 最近更新：2026-12-12 11:19:16
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -21,6 +21,7 @@
 | 0 | ? | ? | 根治 strncpy: 内核 KCFLAGS -include linux/string.h；恢复 HONK；禁用阉割保底 |
 | 2 | 48901442241 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 3 | 48911462190 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| RESET | - | MANUAL_FIX | 源码级 strncpy include 已固化进 workflow，重置守护重新派发 |
 
 ---
 
@@ -312,6 +313,11 @@
 [12-12 11:11:38]   dispatching NEW run (previous attempt failed)...
 [12-12 11:11:55]   monitoring run 48923671581
 [12-12 11:11:55]   run 48923671581 status=in_progress conclusion=None
+[12-12 11:12:04]   heartbeat pushed to GitHub
+[12-12 11:19:14] ========== BUILD GUARD START ==========
+[12-12 11:19:14] === attempt 1 ===
+[12-12 11:19:14]   monitoring run 48924370883
+[12-12 11:19:16]   run 48924370883 status=in_progress conclusion=None
 
 ```
 
