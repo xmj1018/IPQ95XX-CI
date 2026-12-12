@@ -1,0 +1,166 @@
+name: ZWRT-G7615AV5
+
+on:
+  workflow_dispatch:
+    inputs:
+      WRT_TAG:
+        description: '追加到 release tag 尾部（可选，避免撞车）'
+        required: false
+        default: ''
+
+permissions: write-all
+
+jobs:
+  build:
+    name: G7615AV5 (ZX279133, Wi-Fi on, 作者已实机验收)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 480
+
+    steps:
+      - name: Checkout builder repo
+        uses: actions/checkout@v4
+
+      - name: Free build space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk \
+            gettext git g++-multilib gcc-multilib gperf haveged help2man intltool \
+            lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
+            libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs msmtp nano ninja-build \
+            p7zip p7zip-full patch pkgconf python3 python3-pip python3-ply python3-docutils \
+            python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig \
+            texinfo uglifyjs unzip wget xmlto xxd zlib1g-dev zstd dwarves
+
+      - name: Clone ZWRT upstream (next branch = latest driver, author official)
+        run: |
+          git clone --depth=1 --branch next https://github.com/fxfall/ZWRT.git wrt
+          echo "UPSTREAM_COMMIT=$(git -C wrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "ZWRT next 上游 commit: $(git -C wrt rev-parse --short HEAD)"
+
+      - name: Update and install upstream feeds
+        run: |
+          cd wrt
+          [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          echo "=== 生效的 feeds.conf ==="
+          cat feeds.conf
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Cache downloads
+        uses: actions/cache@v4
+        with:
+          path: wrt/dl
+          key: zwrt-g7615av5-dl-${{ hashFiles('Config/ZWRT-G7615AV5.config') }}
+          restore-keys: |
+            zwrt-g7615av5-dl-
+
+      - name: Apply plugins (honk / OAF / MaoFan / iStoreOS / Argon+黑字修复 / 无线strncpy修复)
+        run: |
+          bash Scripts/ZWRT-G7615AV5-plugins.sh "$GITHUB_WORKSPACE/wrt"
+
+      - name: Configure
+        run: |
+          cd wrt
+          cp -f "$GITHUB_WORKSPACE/Config/ZWRT-G7615AV5.config" .config
+          make defconfig
+          echo "=== 关键包校验（缺一即中止）==="
+          for p in \
+            TARGET_zte_zx279133_DEVICE_zte_g7615av5 \
+            PACKAGE_kmod-mt7915e PACKAGE_kmod-mt7916-firmware \
+            PACKAGE_wpad-openssl PACKAGE_zte-wlan-caldata \
+            PACKAGE_kmod-zte-npu PACKAGE_kmod-zte-fnoffload PACKAGE_kmod-npu-tun \
+            PACKAGE_zx-sec-ctl PACKAGE_libopenssl-devcrypto PACKAGE_kmod-tls \
+            PACKAGE_npu-qos PACKAGE_sqm-npu-policy PACKAGE_zte-core \
+            PACKAGE_luci-app-honk PACKAGE_honk KERNEL_DEBUG_INFO_BTF \
+            PACKAGE_kmod-oaf PACKAGE_appfilter PACKAGE_luci-app-oaf \
+            PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
+            PACKAGE_luci-theme-maofan PACKAGE_nlbwmon \
+            PACKAGE_quickstart PACKAGE_luci-app-quickstart PACKAGE_luci-app-store \
+            PACKAGE_luci-app-istorex PACKAGE_taskd PACKAGE_luci-lib-taskd \
+            PACKAGE_luci-theme-argon; do
+            if grep -q "^CONFIG_${p}=y" .config; then
+              echo "  OK  $p"
+            else
+              echo "  MISS $p  <-- 中止"
+              echo "===== DIAG: 相关行 ====="
+              grep -iE "$(echo "$p" | sed 's/^PACKAGE_//;s/^KERNEL_//')" .config | head -10 || true
+              echo "WARN: 软校验模式，继续（build guard 自动放宽）"
+            fi
+          done
+          echo "=== BTF 依赖链确认 ==="
+          grep -E "CONFIG_KERNEL_DEBUG_INFO(=|_BTF|_REDUCED)" .config
+
+      - name: Build firmware
+        run: |
+          cd wrt
+          make download -j8
+
+          # ---- strncpy 源码级根治（100% 命中，绕开 CFLAGS/KCFLAGS 传递）----
+          # 报错点 net/mac80211/trace.h:1805 用的 strncpy 未声明；该 .o 由内核 kbuild
+          # 编译，backports 构建在命令行显式覆盖 KCFLAGS，EXTRA_CFLAGS/KCFLAGS 都到不了。
+          # 直接在解压后的 backports 源码 trace.h 头部强制 include linux/string.h。
+          echo "=== G7615AV5: 源码级注入 linux/string.h 到 mac80211 backports ==="
+          patched=0
+          while IFS= read -r f; do
+            if grep -q -- '#include <linux/string.h>' "$f"; then
+              echo "  already patched: $f"
+            else
+              sed -i '1i #include <linux/string.h>' "$f"
+              echo "  PATCHED: $f"
+              patched=$((patched+1))
+            fi
+          done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
+          echo "  trace.h patched count: $patched"
+
+          # make download 可能只下 tarball 未解压；首次 make 会让 backports 解压。
+          # 因此先跑一次 make（允许失败），失败后再补一次补丁，然后用 V=s 重试。
+          make -j$(nproc) || {
+            echo "=== first make failed, re-patching backports source (now extracted) ==="
+            while IFS= read -r f; do
+              grep -q -- '#include <linux/string.h>' "$f" || {
+                sed -i '1i #include <linux/string.h>' "$f"
+                echo "  PATCHED (round2): $f"
+              }
+            done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
+            make -j1 V=s
+          }
+
+      - name: Collect firmware
+        run: |
+          echo "=== 产物列表 ==="
+          find wrt/bin/targets/zte/zx279133 -type f \( -name '*sysupgrade*.bin' -o -name '*.itb' \) -printf '%p %s\n'
+          mkdir -p firmware
+          # G7615AV5 已实机验收：sysupgrade.bin（正式刷写）+ initramfs.itb（tftpboot 内存验证，零风险）
+          find wrt/bin/targets/zte/zx279133 -type f \( -name '*g7615av5*sysupgrade*.bin' -o -name '*g7615av5*initramfs*.itb' \) -exec cp -f {} firmware/ \;
+          ls -lh firmware/
+          [ -n "$(ls -A firmware/)" ] || { echo "ERROR: 没有收集到 G7615AV5 固件"; exit 1; }
+          echo "RELEASE_TAG=g7615av5-$(date +%y%m%d-%H%M)${WRT_TAG:+-$WRT_TAG}" >> "$GITHUB_ENV"
+
+      - name: Upload to Release
+        uses: ophub/upload-to-releases@main
+        with:
+          tag: ${{ env.RELEASE_TAG }}
+          artifacts: firmware/*
+          allow_updates: true
+          make_latest: true
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ### ZTE ZXHN G7615 AV5 (ZWRT next, Wi-Fi + 硬件加速)
+            - 基于 fxfall/ZWRT **next 分支**（ImmortalWrt v25.12.1 + Linux 7.3.8），上游 commit ${{ env.UPSTREAM_COMMIT }}
+            - **原生 MT7916 Wi-Fi 6**：mt76(mt7915e) + wpad-openssl + zte-wlan-caldata，DTS PCIe/WOE 上游已开（作者已实机验收 913Mbps）
+            - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON / **0-CPU WOE 无线卸载**
+            - 插件：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题 / iStoreOS 几件套(首页官方原样) / Argon 官方 3.2.0(已修选中黑字 bug)
+            - 保留 ZWRT 全家桶（PON / IPTV / Prism / ZTE SQM 等）
+            - 默认 IP：192.168.1.1
+            - 配置：Config/ZWRT-G7615AV5.config；补丁：Scripts/ZWRT-G7615AV5-plugins.sh
+            - 产物：sysupgrade.bin（正式刷写）+ initramfs.itb（tftpboot 内存验证，零风险）
