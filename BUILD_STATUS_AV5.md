@@ -3,14 +3,16 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 1 次（最多 14 次）
-- 当前 GitHub run：`49008330575`
-- 最近更新：2026-12-13 03:49:40
+- 本次尝试：第 2 次（最多 14 次）
+- 当前 GitHub run：`49018586238`
+- 最近更新：2026-12-13 03:50:38
 - 已降级插件：无
 
 ## 失败与修复历史
 
-（暂无失败记录，当前编译正常进行中）
+| 尝试 | run id | 失败类型 | 详情 |
+|---|---|---|---|
+| 1 | 49008330575 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -44,6 +46,12 @@
 [12-13 03:49:40]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
 [12-13 03:49:40]   added mac80211 strncpy -Werror relax to plugins.sh
 [12-13 03:49:40]   guard already softened
+[12-13 03:49:45]   committed+pushed: guard: autofix MAC80211_STRNCPY (attempt 1) | synced log/status to GitHub
+[12-13 03:49:45]   cooling down 45s before retry...
+[12-13 03:50:30] === attempt 2 ===
+[12-13 03:50:30]   dispatching NEW run (previous attempt failed)...
+[12-13 03:50:38]   monitoring run 49018586238
+[12-13 03:50:38]   run 49018586238 status=in_progress conclusion=None
 
 ```
 
