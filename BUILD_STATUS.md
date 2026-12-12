@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 1 次（最多 14 次）
 - 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 11:40:40
+- 最近更新：2026-12-12 11:51:13
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -322,6 +322,7 @@
 [12-12 11:25:19]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 11:29:57]   heartbeat pushed to GitHub
 [12-12 11:31:57]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 11:40:45]   heartbeat pushed to GitHub
 
 ```
 
