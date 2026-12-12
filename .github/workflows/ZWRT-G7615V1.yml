@@ -101,7 +101,36 @@ jobs:
         run: |
           cd wrt
           make download -j8
-          make -j$(nproc) || make -j1 V=s
+
+          # ---- strncpy 源码级根治（100% 命中，绕开 CFLAGS/KCFLAGS 传递）----
+          # 报错点 net/mac80211/trace.h:1805 用的 strncpy 未声明；该 .o 由内核 kbuild
+          # 编译，backports 构建在命令行显式覆盖 KCFLAGS，EXTRA_CFLAGS/KCFLAGS 都到不了。
+          # 直接在解压后的 backports 源码 trace.h 头部强制 include linux/string.h。
+          echo "=== G7615V1: 源码级注入 linux/string.h 到 mac80211 backports ==="
+          patched=0
+          while IFS= read -r f; do
+            if grep -q -- '#include <linux/string.h>' "$f"; then
+              echo "  already patched: $f"
+            else
+              sed -i '1i #include <linux/string.h>' "$f"
+              echo "  PATCHED: $f"
+              patched=$((patched+1))
+            fi
+          done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
+          echo "  trace.h patched count: $patched"
+
+          # make download 可能只下 tarball 未解压；首次 make 会让 backports 解压。
+          # 因此先跑一次 make（允许失败），失败后再补一次补丁，然后用 V=s 重试。
+          make -j$(nproc) || {
+            echo "=== first make failed, re-patching backports source (now extracted) ==="
+            while IFS= read -r f; do
+              grep -q -- '#include <linux/string.h>' "$f" || {
+                sed -i '1i #include <linux/string.h>' "$f"
+                echo "  PATCHED (round2): $f"
+              }
+            done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
+            make -j1 V=s
+          }
 
       - name: Collect firmware
         run: |
