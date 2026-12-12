@@ -1,6 +1,6 @@
 {
-  "attempt": 1,
-  "last_run_id": 48901442241,
+  "attempt": 0,
+  "last_run_id": 48924370883,
   "history": [
     {
       "attempt": 1,
@@ -66,6 +66,36 @@
     {
       "attempt": 0,
       "detail": "根治 strncpy: 内核 KCFLAGS -include linux/string.h；恢复 HONK；禁用阉割保底"
+    },
+    {
+      "attempt": 2,
+      "run_id": 48901442241,
+      "category": "MAC80211_STRNCPY",
+      "detail": "mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)",
+      "steps": [
+        [
+          "G7615V1 (ZX279132, Wi-Fi on)",
+          "Build firmware"
+        ]
+      ]
+    },
+    {
+      "attempt": 3,
+      "run_id": 48911462190,
+      "category": "MAC80211_STRNCPY",
+      "detail": "mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)",
+      "steps": [
+        [
+          "G7615V1 (ZX279132, Wi-Fi on)",
+          "Build firmware"
+        ]
+      ]
+    },
+    {
+      "attempt": "RESET",
+      "run_id": "-",
+      "category": "MANUAL_FIX",
+      "detail": "源码级 strncpy include 已固化进 workflow，重置守护重新派发"
     }
   ],
   "downgraded": [],
