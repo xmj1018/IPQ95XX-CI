@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 2 次（最多 14 次）
-- 当前 GitHub run：`48901442241`
-- 最近更新：2026-12-12 09:11:47
+- 本次尝试：第 3 次（最多 14 次）
+- 当前 GitHub run：`48911462190`
+- 最近更新：2026-12-12 09:14:39
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -19,6 +19,7 @@
 | 5 | 48896522443 | MANUAL_FIX | 强制 include linux/string.h 修复 strncpy；取消旧 run 重新编译 |
 | 6 | 48896522443 | CONFIG_GUARD_MISS | 缺包校验中止: PACKAGE_luci-app-honk, PACKAGE_honk |
 | 0 | ? | ? | 根治 strncpy: 内核 KCFLAGS -include linux/string.h；恢复 HONK；禁用阉割保底 |
+| 2 | 48901442241 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -277,6 +278,16 @@
 [12-12 08:56:28]   heartbeat pushed to GitHub
 [12-12 09:06:42]   heartbeat pushed to GitHub
 [12-12 09:11:47]   run 48901442241 status=completed conclusion=failure
+[12-12 09:11:53]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
+[12-12 09:11:56]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-12 09:11:56]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-12 09:11:56]   mac80211 strncpy fix already present
+[12-12 09:11:56]   guard already softened
+[12-12 09:11:56]   cooling down 150s before retry...
+[12-12 09:14:26] === attempt 3 ===
+[12-12 09:14:26]   dispatching NEW run (previous attempt failed)...
+[12-12 09:14:38]   monitoring run 48911462190
+[12-12 09:14:39]   run 48911462190 status=in_progress conclusion=None
 
 ```
 
