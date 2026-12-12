@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 1 次（最多 14 次）
 - 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 12:54:33
+- 最近更新：2026-12-12 13:05:39
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -29,33 +29,7 @@
 
 ```
 
-ers\xmj1018\WorkBuddy\2026-11-24-01-26-46\IPQ95XX-CI\Scripts\_guard_state.json
-[12-12 01:40:22]   committed+pushed: guard: MAX ATTEMPTS reached - needs manual review | synced log/status to GitHub
-[12-12 01:43:59] ========== BUILD GUARD START ==========
-[12-12 01:43:59] === attempt 1 ===
-[12-12 01:44:02]   dispatching NEW run (previous attempt failed)...
-[12-12 01:44:11]   monitoring run 48839534850
-[12-12 01:44:11]   run 48839534850 status=in_progress conclusion=None
-[12-12 01:44:21]   heartbeat pushed to GitHub
-[12-12 01:54:36]   heartbeat pushed to GitHub
-[12-12 02:04:51]   heartbeat pushed to GitHub
-[12-12 02:15:04]   heartbeat pushed to GitHub
-[12-12 02:25:18]   heartbeat pushed to GitHub
-[12-12 02:35:32]   heartbeat pushed to GitHub
-[12-12 02:45:44]   heartbeat pushed to GitHub
-[12-12 02:55:56]   heartbeat pushed to GitHub
-[12-12 03:03:02]   run 48839534850 status=completed conclusion=failure
-[12-12 03:03:07]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 03:03:09]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
-[12-12 03:03:09]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
-[12-12 03:03:09]   mac80211 strncpy fix already present
-[12-12 03:03:09]   guard already softened
-[12-12 03:03:09]   cooling down 45s before retry...
-[12-12 03:03:54] === attempt 2 ===
-[12-12 03:03:54]   dispatching NEW run (previous attempt failed)...
-[12-12 03:04:03]   monitoring run 48854149613
-[12-12 03:04:03]   run 48854149613 status=in_progress conclusion=None
-[12-12 03:04:12]   heartbeat pushed to GitHub
+12]   heartbeat pushed to GitHub
 [12-12 03:14:24]   heartbeat pushed to GitHub
 [12-12 03:24:37]   heartbeat pushed to GitHub
 [12-12 03:34:50]   heartbeat pushed to GitHub
@@ -253,6 +227,15 @@ ers\xmj1018\WorkBuddy\2026-11-24-01-26-46\IPQ95XX-CI\Scripts\_guard_state.json
 [12-12 12:51:57]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:53:15]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:54:33]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:54:34]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
+[12-12 12:55:52]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:57:10]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:58:28]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:59:46]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:01:17]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:02:59]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:04:21]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:05:39]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 
 ```
 
