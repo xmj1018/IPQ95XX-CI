@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 1 次（最多 14 次）
 - 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 13:05:39
+- 最近更新：2026-12-12 13:13:12
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -29,27 +29,7 @@
 
 ```
 
-12]   heartbeat pushed to GitHub
-[12-12 03:14:24]   heartbeat pushed to GitHub
-[12-12 03:24:37]   heartbeat pushed to GitHub
-[12-12 03:34:50]   heartbeat pushed to GitHub
-[12-12 03:45:02]   heartbeat pushed to GitHub
-[12-12 03:55:16]   heartbeat pushed to GitHub
-[12-12 04:05:27]   heartbeat pushed to GitHub
-[12-12 04:15:40]   heartbeat pushed to GitHub
-[12-12 04:22:45]   run 48854149613 status=completed conclusion=failure
-[12-12 04:22:50]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 04:22:53]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
-[12-12 04:22:53]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
-[12-12 04:22:53]   mac80211 strncpy fix already present
-[12-12 04:22:53]   guard already softened
-[12-12 04:22:53]   cooling down 60s before retry...
-[12-12 04:23:53] === attempt 3 ===
-[12-12 04:23:53]   dispatching NEW run (previous attempt failed)...
-[12-12 04:24:01]   monitoring run 48868372158
-[12-12 04:24:02]   run 48868372158 status=in_progress conclusion=None
-[12-12 04:24:12]   heartbeat pushed to GitHub
-[12-12 04:34:24]   heartbeat pushed to GitHub
+12 04:34:24]   heartbeat pushed to GitHub
 [12-12 04:44:37]   heartbeat pushed to GitHub
 [12-12 04:54:50]   heartbeat pushed to GitHub
 [12-12 05:05:03]   heartbeat pushed to GitHub
@@ -236,6 +216,13 @@
 [12-12 13:02:59]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 13:04:21]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 13:05:39]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:05:40]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
+[12-12 13:06:58]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:08:16]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:09:34]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:10:52]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:12:10]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 13:13:12]   run 48924370883 status=completed conclusion=failure
 
 ```
 
