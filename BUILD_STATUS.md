@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 2 次（最多 14 次）
 - 当前 GitHub run：`48935445003`
-- 最近更新：2026-12-12 13:29:15
+- 最近更新：2026-12-12 13:39:39
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -30,7 +30,6 @@
 
 ```
 
-patching NEW run (previous attempt failed)...
 [12-12 05:56:33]   monitoring run 48884082464
 [12-12 05:56:34]   run 48884082464 status=queued conclusion=None
 [12-12 05:56:42]   heartbeat pushed to GitHub
@@ -220,6 +219,7 @@ patching NEW run (previous attempt failed)...
 [12-12 13:18:12]   run 48935445003 status=in_progress conclusion=None
 [12-12 13:18:25]   heartbeat pushed to GitHub
 [12-12 13:21:49]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48935445003: URLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)'))")
+[12-12 13:29:23]   heartbeat pushed to GitHub
 
 ```
 
