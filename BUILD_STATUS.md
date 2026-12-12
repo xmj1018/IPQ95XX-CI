@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 1 次（最多 14 次）
 - 当前 GitHub run：`48924370883`
-- 最近更新：2026-12-12 12:12:23
+- 最近更新：2026-12-12 12:22:48
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -29,31 +29,7 @@
 
 ```
 
-usion=failure
-[12-12 01:27:52]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:27:58]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:27:58]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:27:58]   softened the mandatory-package guard (exit 1 -> warn)
-[12-12 01:28:03]   committed+pushed: guard: autofix CONFIG_GUARD_MISS (attempt 2) | synced log/status to GitHub
-[12-12 01:28:03]   cooling down 45s before retry...
-[12-12 01:28:48] === attempt 3/14 ===
-[12-12 01:28:49]   monitoring run 48821637868
-[12-12 01:28:51]   run 48821637868 status=completed conclusion=failure
-[12-12 01:28:57]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:29:03]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:29:03]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:29:03]   guard already softened
-[12-12 01:29:03]   cooling down 45s before retry...
-[12-12 01:29:48] === attempt 4/14 ===
-[12-12 01:29:48]   monitoring run 48821637868
-[12-12 01:29:49]   run 48821637868 status=completed conclusion=failure
-[12-12 01:29:55]   failed steps: [('G7615V1 (ZX279132, Wi-Fi on)', 'Build firmware')]
-[12-12 01:30:00]   classified: CONFIG_GUARD_MISS | 缺包校验中止: $p
-[12-12 01:30:00]   applying fix for CONFIG_GUARD_MISS (缺包校验中止: $p)
-[12-12 01:30:00]   guard already softened
-[12-12 01:30:00]   attempt>=4: progressive downgrade of optional plugins to secure a firmware
-[12-12 01:30:06]   committed+pushed: guard: autofix CONFIG_GUARD_MISS (attempt 4) | synced log/status to GitHub
-[12-12 01:30:06]   cooling down 45s before retry...
+45s before retry...
 [12-12 01:30:51] === attempt 5/14 ===
 [12-12 01:30:53]   monitoring run 48821637868
 [12-12 01:30:54]   run 48821637868 status=completed conclusion=failure
@@ -322,6 +298,15 @@ usion=failure
 [12-12 12:09:47]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:11:05]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-12 12:12:23]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:12:23]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
+[12-12 12:13:42]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:15:00]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:16:18]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:17:36]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:18:54]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:20:12]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:21:30]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 12:22:48]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48924370883: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 
 ```
 
