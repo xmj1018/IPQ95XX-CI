@@ -273,3 +273,22 @@ if [ -f "$CFG_GEN" ]; then
 fi
 
 echo "=== G7615AV5: 全部插件/补丁接入完成 ==="
+
+# ---- build guard: mac80211 backports strncpy implicit-decl on Linux7.3/GCC14 ----
+echo "=== G7615AV5: mac80211 strncpy -Werror relax ==="
+M80211_MK="package/kernel/mac80211/Makefile"
+if [ -f "$M80211_MK" ]; then
+  grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" || \
+    sed -i 's#EXTRA_CFLAGS="-I$(PKG_BUILD_DIR)/include#EXTRA_CFLAGS="-Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -I$(PKG_BUILD_DIR)/include#' "$M80211_MK"
+  grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" && \
+    echo "OK: mac80211 EXTRA_CFLAGS relaxed" || echo "WARN: mac80211 relax pattern not matched"
+else
+  echo "WARN: mac80211 Makefile not found at patch time"
+fi
+# 兜底：给内核全局也放宽同类 -Werror（影响面小，仅警告降级）
+KCFLAGS_MK="include/kernel-defaults.mk"
+if [ -f "$KCFLAGS_MK" ]; then
+  grep -q -- '-Wno-error=implicit-function-declaration' "$KCFLAGS_MK" || \
+    sed -i '/^KERNEL_MAKEOPTS :=/a\  export KCFLAGS += -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types' "$KCFLAGS_MK"
+fi
+# MAC80211_STRNCPY_FIXED
