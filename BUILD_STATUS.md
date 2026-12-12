@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 2 次（最多 14 次）
 - 当前 GitHub run：`48901442241`
-- 最近更新：2026-12-12 08:03:39
+- 最近更新：2026-12-12 08:14:45
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -260,6 +260,13 @@
 [12-12 07:53:19]   monitoring run 48901442241
 [12-12 07:53:21]   run 48901442241 status=in_progress conclusion=None
 [12-12 07:53:32]   heartbeat pushed to GitHub
+[12-12 08:03:44]   heartbeat pushed to GitHub
+[12-12 08:08:15]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48901442241: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 08:09:33]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48901442241: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 08:10:51]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48901442241: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 08:12:09]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48901442241: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 08:13:27]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48901442241: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
+[12-12 08:14:45]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/48901442241: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 
 ```
 
