@@ -207,3 +207,5 @@
 [12-13 16:36:33]   run 49087975247 status=in_progress conclusion=None
 [12-13 16:36:50]   heartbeat pushed to GitHub
 [12-13 16:47:06]   heartbeat pushed to GitHub
+[12-13 16:57:23]   heartbeat pushed to GitHub
+[12-13 17:12] ROOT CAUSE CONFIRMED: Linux 7.3 removed strncpy declaration; include-only patch useless. Upgraded to strscpy source patch; cancelled doomed run 49087975247; dispatching fresh run.

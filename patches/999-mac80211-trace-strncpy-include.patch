@@ -5,10 +5,22 @@
  #if !defined(__MAC80211_DRIVER_TRACE) || defined(TRACE_HEADER_MULTI_READ)
  #define __MAC80211_DRIVER_TRACE
 +
-+/* ZWRT Linux 7.3/GCC14: tracepoint.h no longer pulls in linux/string.h;
-+ * trace.h uses strncpy() -> implicit-function-declaration under -Werror.
-+ * Include the declaring header explicitly for all tracepoint expansions. */
++/* Linux 7.3 removed the strncpy() declaration from <linux/string.h>;
++ * backports-6.18.55 still calls it from a tracepoint. Use strscpy(),
++ * present in both 6.18 and 7.3, on the same fixed-size trace buffer. */
 +#include <linux/string.h>
  
  #include <linux/tracepoint.h>
  #include <net/mac80211.h>
+@@ -1796,8 +1801,8 @@
+ 				SWITCH_ENTRY_ASSIGN(vif.vif_type, vif->type);
+ 				SWITCH_ENTRY_ASSIGN(vif.p2p, vif->p2p);
+ 				SWITCH_ENTRY_ASSIGN(link_id, link_conf->link_id);
+-				strncpy(local_vifs[i].vif.vif_name,
+-					sdata->name,
+-					sizeof(local_vifs[i].vif.vif_name));
++				strscpy(local_vifs[i].vif.vif_name,
++					sdata->name,
++					sizeof(local_vifs[i].vif.vif_name));
+ 				SWITCH_ENTRY_ASSIGN(old_chandef.control_freq,
+ 					old_ctx->def.chan->center_freq);

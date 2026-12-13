@@ -280,4 +280,4 @@ echo "=== G7615AV5: 全部插件/补丁接入完成 ==="
 # 构建覆盖。现在统一由 workflow 把 patches/999-mac80211-trace-strncpy-include.patch
 # 拷入 package/kernel/mac80211/patches/build/，由 Build/Patch 阶段自动应用。
 # 脚本内不再对 mac80211 做任何运行时改动。
-echo "OK: strncpy 修复交由标准 patch 处理（本脚本不再运行时改 mac80211）"
+echo "OK: Linux 7.3 strncpy 删除问题交由 patches/999-mac80211-trace-strncpy-include.patch 做 strscpy 源码替换"
