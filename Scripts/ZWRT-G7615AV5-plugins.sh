@@ -113,6 +113,47 @@ print("PASS: 无线 seed 出厂参数已对齐（US / 2.4G ch1 HE20 / 5G ch44 HE
 PYEOF
 
 # ------------------------------------------------------------
+# 2c) G7615AV5: 出厂 SSID / 加密 / 密码固化
+#     上游 wifi-scripts/mac80211.uc 默认 SSID 写死 ZWRT-${band}（ZWRT-2G/5G），
+#     加密 none、密码空。用户实机验证配置为 G7615AV5-2.4G / G7615AV5-5G、
+#     psk2+ccmp、buzhidao625896。改源码生成模板（源头），首次启动即正确；
+#     LuCI 里仍可自行改（uci-defaults 只 seed 一次）。
+#     每处严格唯一命中校验，上游改了就明确失败，不静默空过。
+# ------------------------------------------------------------
+echo "=== G7615AV5: 出厂 SSID/加密/密码固化 ==="
+WIFI_UC="package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
+[ -f "$WIFI_UC" ] || { echo "ERROR: 未找到 $WIFI_UC（上游结构变了，需人工复核）"; exit 1; }
+python3 - "$WIFI_UC" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+rules = [
+    ("SSID ZWRT->G7615AV5-2.4G/5G",
+     'let default_ssid = `ZWRT-${uc(band_name)}`;',
+     "let default_ssid = band_name === '2g' ? 'G7615AV5-2.4G' : 'G7615AV5-5G';", 1),
+    ("加密 none->psk2+ccmp",
+     "encryption = 'none';",
+     "encryption = 'psk2+ccmp';", 1),
+    ("密码 空->buzhidao625896",
+     'set ${si}.key=\'${defaults?.key || ""}\'',
+     'set ${si}.key=\'${defaults?.key || "buzhidao625896"}\'', 1),
+]
+for name, old, new, want in rules:
+    got = s.count(old)
+    if got != want:
+        print(f"ERROR: {name} 命中 {got} 次（期望 {want}），上游可能已改，拒绝继续")
+        sys.exit(1)
+    s = s.replace(old, new)
+    print(f"  OK: {name}")
+open(p, "w", encoding="utf-8").write(s)
+for token in ["'G7615AV5-2.4G'", "'G7615AV5-5G'", "encryption = 'psk2+ccmp';", 'buzhidao625896']:
+    if token not in s:
+        print(f"ERROR: 复核失败，缺少 {token}")
+        sys.exit(1)
+print("PASS: 出厂 SSID/加密/密码已固化")
+PYEOF
+
+# ------------------------------------------------------------
 # 3) honk（eBPF 透明代理 + LuCI，kenzok8 官方源）
 # ------------------------------------------------------------
 echo "=== G7615AV5: honk feed（kenzok8 官方）==="
@@ -365,3 +406,66 @@ sed -i 's/network\.lan\.ipaddr=192\.168\.1\.1/network.lan.ipaddr=192.168.76.1/g'
 grep -q 'network.lan.ipaddr=192.168.76.1' "$ONU_NET" \
   && echo "OK: 99-zte-onu-network 出厂 IP = 192.168.76.1（DHCP/无线由官方源码修复）" \
   || { echo "ERROR: LAN IP 替换失败"; exit 1; }
+
+# ------------------------------------------------------------
+# 10) G7615AV5: WAN PPPoE 拨号 + VLAN 926 固化（用户指定，实机验证配置）
+#     照抄用户验证可用的 network 配置：pon.926(8021q vid926) + wan pppoe
+#     (15833683228/666888) + wan6 dhcpv6。用独立 marker g7615av5_pppoe_init
+#     保护，用户后续在 LuCI 改 WAN 不会被覆盖。不整体覆盖 network 文件，
+#     以免把机器特定的 MAC/DUID 写死（刷到别机冲突）。
+#     上游 14-zte-pon-wan-guard 已支持 pon.926 L3 WAN 并自动加防火墙 wan 区。
+# ------------------------------------------------------------
+echo "=== G7615AV5: WAN PPPoE + VLAN 926 固化 ==="
+python3 - "$ONU_NET" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+anchor = '. /lib/functions/system.sh\n'
+if s.count(anchor) != 1:
+    print(f"ERROR: anchor 命中 {s.count(anchor)} 次，拒绝继续"); sys.exit(1)
+if 'g7615av5_pppoe_init' in s:
+    print("OK: PPPoE 固化块已存在（无需重复插入）"); sys.exit(0)
+block = r'''
+# ---- G7615AV5: WAN PPPoE over pon.926 (实机验证配置, 用户指定固化) ----
+# 独立 marker，与 LAN 的 zte_onu_net_init 解耦；用户后续在 LuCI 改 WAN 不被覆盖
+if [ "$(uci -q get system.@system[0].g7615av5_pppoe_init)" != 1 ]; then
+	uci -q delete network.wan
+	uci -q set network.wan=interface
+	uci -q set network.wan.proto=pppoe
+	uci -q set network.wan.device=pon.926
+	uci -q set network.wan.username=15833683228
+	uci -q set network.wan.password=666888
+	uci -q set network.wan.ipv6=auto
+	uci -q set network.wan.norelease=1
+	uci -q set network.wan.multipath=off
+
+	uci -q delete network.wan6
+	uci -q set network.wan6=interface
+	uci -q set network.wan6.proto=dhcpv6
+	uci -q set network.wan6.device=pon.926
+	uci -q set network.wan6.reqaddress=try
+	uci -q set network.wan6.reqprefix=auto
+	uci -q set network.wan6.norelease=1
+	uci -q set network.wan6.sendclientid=auto
+	uci -q set network.wan6.multipath=off
+
+	uci -q set network.wan_pon926=device
+	uci -q set network.wan_pon926.type=8021q
+	uci -q set network.wan_pon926.ifname=pon
+	uci -q set network.wan_pon926.vid=926
+	uci -q set network.wan_pon926.name=pon.926
+
+	uci -q set system.@system[0].g7615av5_pppoe_init=1
+	uci -q commit network
+	uci -q commit system
+fi
+'''
+s = s.replace(anchor, anchor + block, 1)
+open(p, "w", encoding="utf-8").write(s)
+tokens = ["g7615av5_pppoe_init", "network.wan.proto=pppoe", "network.wan.username=15833683228",
+          "network.wan.password=666888", "network.wan_pon926.vid=926", "network.wan_pon926.name=pon.926"]
+for t in tokens:
+    if t not in s:
+        print(f"ERROR: 复核缺少 {t}"); sys.exit(1)
+print("PASS: PPPoE + VLAN 926 固化块已写入")
+PYEOF
