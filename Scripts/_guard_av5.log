@@ -231,3 +231,7 @@
 [12-13 18:43:29]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49091005354: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-13 18:43:52]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
 [12-13 18:45:05]   run 49091005354 status=completed conclusion=success
+[12-13 18:45:10] BUILD SUCCESS (run 49091005354)
+[12-13 18:45:12]   release g7615av5-261213-1042 assets=2
+[12-13 18:45:54]   downloaded zwrt-zte-zx279133-zte_g7615av5-initramfs.itb (52486484 bytes)
+[12-13 18:47:17]   downloaded zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin (59945237 bytes)

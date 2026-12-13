@@ -2,10 +2,10 @@
 
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
-- 状态：**🔄 自动编译/修复中**
+- 状态：**✅ 编译成功，固件已上传 Releases**
 - 本次尝试：第 14 次（最多 30 次）
-- 当前 GitHub run：`49091005354`
-- 最近更新：2026-12-13 18:45:05
+- 当前 GitHub run：`即将触发`
+- 最近更新：2026-12-13 18:47:17
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -21,6 +21,12 @@
 | 10 | 49064683293 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 11 | 49072311394 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 12 | 49080314541 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+
+## 固件产物
+
+- `zwrt-zte-zx279133-zte_g7615av5-initramfs.itb` (52486484 bytes)
+- `zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin` (59945237 bytes)
+- 下载：https://github.com/xmj1018/IPQ95XX-CI/releases
 
 ---
 
@@ -261,6 +267,10 @@
 [12-13 18:43:29]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49091005354: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-13 18:43:52]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': CONNECT tunnel failed, response 502\n")
 [12-13 18:45:05]   run 49091005354 status=completed conclusion=success
+[12-13 18:45:10] BUILD SUCCESS (run 49091005354)
+[12-13 18:45:12]   release g7615av5-261213-1042 assets=2
+[12-13 18:45:54]   downloaded zwrt-zte-zx279133-zte_g7615av5-initramfs.itb (52486484 bytes)
+[12-13 18:47:17]   downloaded zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin (59945237 bytes)
 
 ```
 
