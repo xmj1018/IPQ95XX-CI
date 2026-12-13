@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 12 次（最多 14 次）
-- 当前 GitHub run：`49080314541`
-- 最近更新：2026-12-13 16:33:18
+- 本次尝试：第 13 次（最多 14 次）
+- 当前 GitHub run：`49087975247`
+- 最近更新：2026-12-13 16:36:33
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -20,6 +20,7 @@
 | 8 | 49063606475 | BAD_PATCH_PATH | ccflags-y 写入不存在的 net/cfg80211/Makefile 导致 Prepare 失败; 已改为标准 OpenWrt patch |
 | 10 | 49064683293 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 11 | 49072311394 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| 12 | 49080314541 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -224,6 +225,16 @@
 [12-13 16:22:02]   heartbeat pushed to GitHub
 [12-13 16:32:17]   heartbeat pushed to GitHub
 [12-13 16:33:18]   run 49080314541 status=completed conclusion=failure
+[12-13 16:33:25]   failed steps: [('G7615AV5 (ZX279133, Wi-Fi on, 作者已实机验收)', 'Build firmware')]
+[12-13 16:33:35]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-13 16:33:35]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-13 16:33:35]   standard strncpy patch present -> source-level fix in place; no code change needed
+[12-13 16:33:35]   guard already softened
+[12-13 16:33:35]   cooling down 165s before retry...
+[12-13 16:36:20] === attempt 13 ===
+[12-13 16:36:20]   dispatching NEW run (previous attempt failed)...
+[12-13 16:36:31]   monitoring run 49087975247
+[12-13 16:36:33]   run 49087975247 status=in_progress conclusion=None
 
 ```
 
