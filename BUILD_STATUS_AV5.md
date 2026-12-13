@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 14 次（最多 30 次）
 - 当前 GitHub run：`49091005354`
-- 最近更新：2026-12-13 18:01:34
+- 最近更新：2026-12-13 18:11:49
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -250,6 +250,7 @@
 [12-13 17:40:32]   heartbeat pushed to GitHub
 [12-13 17:50:50]   heartbeat pushed to GitHub
 [12-13 17:57:31]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49091005354: URLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)'))")
+[12-13 18:01:39]   heartbeat pushed to GitHub
 
 ```
 
