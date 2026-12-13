@@ -235,3 +235,54 @@
 [12-13 18:45:12]   release g7615av5-261213-1042 assets=2
 [12-13 18:45:54]   downloaded zwrt-zte-zx279133-zte_g7615av5-initramfs.itb (52486484 bytes)
 [12-13 18:47:17]   downloaded zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin (59945237 bytes)
+[12-13 18:47:33]   committed+pushed: guard: BUILD SUCCESS - firmware ready in Releases | synced log/status to GitHub
+[12-13 18:47:33] ========== DONE, firmware ready ==========
+[12-13 23:47:33] [step] === AV5 单步守护 ===
+[12-13 23:47:55] [step] 已触发新编译 run 49129930837（原因：无进行中的编译，启动最新源码编译）
+[12-13 23:50:27] [step] === AV5 单步守护 ===
+[12-13 23:50:29] [step] run 49129930837 status=in_progress conclusion=None
+[12-13 23:50:29] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 00:50:41] [step] === AV5 单步守护 ===
+[12-14 00:50:44] [step] run 49129930837 status=in_progress conclusion=None
+[12-14 00:50:44] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 01:50:39] [step] === AV5 单步守护 ===
+[12-14 01:50:41] [step] run 49129930837 status=completed conclusion=success
+[12-14 01:50:42] [step] release g7615av5-261213-1733 predates run start, skip (stale)
+[12-14 01:50:42] [step] WARN: build success but no fresh release asset yet; keep watch (not marking done)
+[12-14 01:50:42] [step] BUILD_PENDING_RELEASE
+[12-14 02:50:44] [step] === AV5 单步守护 ===
+[12-14 02:50:46] [step] run 49129930837 status=completed conclusion=success
+[12-14 02:50:47] [step] release g7615av5-261213-1733 predates run start, skip (stale)
+[12-14 02:50:47] [step] WARN: build success but no fresh release asset yet; keep watch (not marking done)
+[12-14 02:50:47] [step] BUILD_PENDING_RELEASE
+[12-14 03:50:55] [step] === AV5 单步守护 ===
+[12-14 03:50:57] [step] run 49129930837 status=completed conclusion=success
+[12-14 03:50:58] [step] release g7615av5-261213-1733 predates run start, skip (stale)
+[12-14 03:50:58] [step] WARN: build success but no fresh release asset yet; keep watch (not marking done)
+[12-14 03:50:58] [step] BUILD_PENDING_RELEASE
+[12-14 03:52:48] [step] === AV5 单步守护 ===
+[12-14 03:52:49] [step] run 49155959444 status=in_progress conclusion=None
+[12-14 03:52:49] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 03:52:51] [step] === AV5 单步守护 ===
+[12-14 03:52:52] [step] run 49155959444 status=in_progress conclusion=None
+[12-14 03:52:52] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 04:12:49] [step] === AV5 单步守护 ===
+[12-14 04:12:52] [step] run 49155959444 status=in_progress conclusion=None
+[12-14 04:12:52] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 04:32:52] [step] === AV5 单步守护 ===
+[12-14 04:32:55] [step] run 49155959444 status=in_progress conclusion=None
+[12-14 04:32:55] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 04:50:46] [step] === AV5 单步守护 ===
+[12-14 04:50:48] [step] run 49155959444 status=in_progress conclusion=None
+[12-14 04:50:48] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 04:52:56] [step] === AV5 单步守护 ===
+[12-14 04:52:57] [step] run 49155959444 status=in_progress conclusion=None
+[12-14 04:52:57] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 05:12:58] [step] === AV5 单步守护 ===
+[12-14 05:13:00] [step] run 49155959444 status=in_progress conclusion=None
+[12-14 05:13:00] [step] 编译进行中，本次不改动，等待下次检查。
+[12-14 05:33:00] [step] === AV5 单步守护 ===
+[12-14 05:33:03] [step] run 49155959444 status=completed conclusion=success
+[12-14 05:33:04] [step] using fresh release g7615av5-261213-2123 (created 2026-12-13T19:51:09Z)
+[12-14 05:33:13] [step] downloaded zwrt-zte-zx279133-zte_g7615av5-initramfs.itb (55308872 bytes)
+[12-14 05:33:22] [step] downloaded zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin (64850197 bytes)
