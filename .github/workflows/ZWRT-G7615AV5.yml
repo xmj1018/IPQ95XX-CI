@@ -68,6 +68,15 @@ jobs:
         run: |
           bash Scripts/ZWRT-G7615AV5-plugins.sh "$GITHUB_WORKSPACE/wrt"
 
+          # ---- 标准 OpenWrt patch：把 strncpy 修复放进 mac80211 patches/build/ ----
+          # 由 Build/Patch 阶段自动应用（源码每次解压后都会打），取代脆弱的运行时注入。
+          echo "=== 安装标准 patch 到 mac80211 patches/build/ ==="
+          mkdir -p wrt/package/kernel/mac80211/patches/build
+          cp -f patches/999-mac80211-trace-strncpy-include.patch \
+                wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch
+          test -f wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch \
+            && echo "OK: strncpy patch 已安装" || { echo "ERROR: patch 安装失败"; exit 1; }
+
       - name: Configure
         run: |
           cd wrt
@@ -105,35 +114,16 @@ jobs:
           cd wrt
           make download -j8
 
-          # ---- strncpy 源码级根治（100% 命中，绕开 CFLAGS/KCFLAGS 传递）----
-          # 报错点 net/mac80211/trace.h:1805 用的 strncpy 未声明；该 .o 由内核 kbuild
-          # 编译，backports 构建在命令行显式覆盖 KCFLAGS，EXTRA_CFLAGS/KCFLAGS 都到不了。
-          # 直接在解压后的 backports 源码 trace.h 头部强制 include linux/string.h。
-          echo "=== G7615AV5: 源码级注入 linux/string.h 到 mac80211 backports ==="
-          patched=0
-          while IFS= read -r f; do
-            if grep -q -- '#include <linux/string.h>' "$f"; then
-              echo "  already patched: $f"
-            else
-              sed -i '1i #include <linux/string.h>' "$f"
-              echo "  PATCHED: $f"
-              patched=$((patched+1))
-            fi
-          done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
-          echo "  trace.h patched count: $patched"
+          # ---- strncpy 修复已改为标准 OpenWrt patch（见 Apply plugins 阶段）----
+          # patches/999-mac80211-trace-strncpy-include.patch 已在源码解压前放入
+          # package/kernel/mac80211/patches/build/，Build/Patch 阶段会自动应用，
+          # 无需运行时 sed/echo 注入，也不再有"两轮 make 白等 1.5h"的问题。
+          # 校验 patch 已就位（缺了就明确失败，不再静默空转）
+          test -f package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch \
+            || { echo "ERROR: strncpy patch 未就位，中止编译"; exit 1; }
+          echo "OK: strncpy patch 已就位，开始一次性编译"
 
-          # make download 可能只下 tarball 未解压；首次 make 会让 backports 解压。
-          # 因此先跑一次 make（允许失败），失败后再补一次补丁，然后用 V=s 重试。
-          make -j$(nproc) || {
-            echo "=== first make failed, re-patching backports source (now extracted) ==="
-            while IFS= read -r f; do
-              grep -q -- '#include <linux/string.h>' "$f" || {
-                sed -i '1i #include <linux/string.h>' "$f"
-                echo "  PATCHED (round2): $f"
-              }
-            done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
-            make -j1 V=s
-          }
+          make -j$(nproc) V=s
 
       - name: Collect firmware
         run: |
