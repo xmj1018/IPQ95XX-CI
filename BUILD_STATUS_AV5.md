@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 13 次（最多 14 次）
-- 当前 GitHub run：`49087975247`
-- 最近更新：2026-12-13 16:57:18
+- 本次尝试：第 14 次（最多 30 次）
+- 当前 GitHub run：`49091005354`
+- 最近更新：2026-12-13 17:09:22
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -237,6 +237,13 @@
 [12-13 16:36:33]   run 49087975247 status=in_progress conclusion=None
 [12-13 16:36:50]   heartbeat pushed to GitHub
 [12-13 16:47:06]   heartbeat pushed to GitHub
+[12-13 16:57:23]   heartbeat pushed to GitHub
+[12-13 17:12] ROOT CAUSE CONFIRMED: Linux 7.3 removed strncpy declaration; include-only patch useless. Upgraded to strscpy source patch; cancelled doomed run 49087975247; dispatching fresh run.
+[12-13 17:09:10] ========== BUILD GUARD START ==========
+[12-13 17:09:10] === attempt 14 ===
+[12-13 17:09:12]   dispatching NEW run (previous attempt failed)...
+[12-13 17:09:21]   monitoring run 49091005354
+[12-13 17:09:22]   run 49091005354 status=in_progress conclusion=None
 
 ```
 

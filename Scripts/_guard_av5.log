@@ -209,3 +209,8 @@
 [12-13 16:47:06]   heartbeat pushed to GitHub
 [12-13 16:57:23]   heartbeat pushed to GitHub
 [12-13 17:12] ROOT CAUSE CONFIRMED: Linux 7.3 removed strncpy declaration; include-only patch useless. Upgraded to strscpy source patch; cancelled doomed run 49087975247; dispatching fresh run.
+[12-13 17:09:10] ========== BUILD GUARD START ==========
+[12-13 17:09:10] === attempt 14 ===
+[12-13 17:09:12]   dispatching NEW run (previous attempt failed)...
+[12-13 17:09:21]   monitoring run 49091005354
+[12-13 17:09:22]   run 49091005354 status=in_progress conclusion=None
