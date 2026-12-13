@@ -274,6 +274,48 @@ fi
 
 echo "=== G7615AV5: 全部插件/补丁接入完成 ==="
 
+# ---- 根治 strncpy：用 kbuild 的 ccflags-y 强制预包含（绕开 EXTRA_CFLAGS/KCFLAGS 被 backports 覆盖）----
+# 背景：trace.h 经 define_trace.h 二次展开时 strncpy 未声明；顶行插 include 挡不住二次展开，
+# EXTRA_CFLAGS/KCFLAGS 又被 backports 命令行覆盖。唯一稳的是给 backports 包自身的
+# Build/Prepare 收尾处注入 ccflags-y += -include linux/string.h（内核 kbuild 变量，
+# 作用于 net/mac80211/ 下所有 .o 编译，不受命令行 KCFLAGS 覆盖）。
+echo "=== G7615AV5: ccflags-y 强制预包含根治 strncpy（Build/Prepare 注入）==="
+if [ -f package/kernel/mac80211/Makefile ]; then
+  if ! grep -q -- 'STRNCPY_CCFLAGS_ROOTCAUSE' package/kernel/mac80211/Makefile; then
+    # 在 Build/Patch 之后、compat_version echo 之前注入：此时 backports 源码已解压到位
+    python3 - <<'PYEOF'
+import io
+p = "package/kernel/mac80211/Makefile"
+s = open(p, encoding="utf-8").read()
+anchor = "\techo 'compat-wireless-$(PKG_VERSION)-$(PKG_RELEASE)-$(REVISION)' > $(PKG_BUILD_DIR)/compat_version"
+inject = (
+    "\t# STRNCPY_CCFLAGS_ROOTCAUSE: 强制每个 mac80211 编译单元预包含 linux/string.h\n"
+    "\techo 'ccflags-y += -include linux/string.h' >> $(PKG_BUILD_DIR)/net/mac80211/Makefile\n"
+    "\techo 'ccflags-y += -include linux/string.h' >> $(PKG_BUILD_DIR)/net/cfg80211/Makefile\n"
+)
+if "STRNCPY_CCFLAGS_ROOTCAUSE" in s:
+    print("  already injected")
+elif anchor in s:
+    s = s.replace(anchor, inject + anchor, 1)
+    open(p, "w", encoding="utf-8").write(s)
+    print("  INJECTED ccflags-y into Build/Prepare")
+else:
+    # 锚点漂移时退而求其次：追加到 Build/Prepare 段尾（rm -f ... backport-include 之后）
+    alt = "\t\trm -f $(PKG_BUILD_DIR)/backport-include/linux/bcm47xx_nvram.h"
+    if alt in s:
+        s = s.replace(alt, alt + "\n" + inject, 1)
+        open(p, "w", encoding="utf-8").write(s)
+        print("  INJECTED ccflags-y (alt anchor)")
+    else:
+        print("  WARN: no anchor found for ccflags-y injection")
+PYEOF
+  else
+    echo "  already injected (marker present)"
+  fi
+  grep -q -- 'STRNCPY_CCFLAGS_ROOTCAUSE' package/kernel/mac80211/Makefile && \
+    echo "OK: ccflags-y 根治注入就位" || echo "WARN: ccflags-y 注入未确认"
+fi
+
 # ---- build guard: mac80211 backports strncpy implicit-decl on Linux7.3/GCC14 ----
 echo "=== G7615AV5: mac80211 strncpy -Werror relax ==="
 M80211_MK="package/kernel/mac80211/Makefile"
