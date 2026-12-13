@@ -94,7 +94,8 @@ jobs:
             PACKAGE_kmod-zte-npu PACKAGE_kmod-zte-fnoffload PACKAGE_kmod-npu-tun \
             PACKAGE_zx-sec-ctl PACKAGE_libopenssl-devcrypto PACKAGE_kmod-tls \
             PACKAGE_npu-qos PACKAGE_sqm-npu-policy PACKAGE_zte-core \
-            PACKAGE_luci-app-honk PACKAGE_honk KERNEL_DEBUG_INFO_BTF \
+            PACKAGE_luci-app-honk PACKAGE_honk PACKAGE_tower PACKAGE_luci-app-tower \
+            PACKAGE_ca-bundle KERNEL_DEBUG_INFO_BTF \
             PACKAGE_kmod-oaf PACKAGE_appfilter PACKAGE_luci-app-oaf \
             PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
             PACKAGE_luci-theme-maofan PACKAGE_nlbwmon \

@@ -74,6 +74,45 @@ else
 fi
 
 # ------------------------------------------------------------
+# 2b) G7615AV5: 无线出厂参数对齐实机验证配置
+#     参考用户验证过能用的 20261210 配置：country=US、2.4G channel1/HE20、
+#     5G channel44/HE160。SSID/密码源码默认已一致（G7615AV5-2.4G/5G），不动。
+#     改的是首次启动 seed 脚本 09-zte-mt76-mac 的默认值；它有 zte_defaults_seeded
+#     marker 保护，用户后续自己在 LuCI 改的设置不会被覆盖。每处严格唯一命中校验。
+# ------------------------------------------------------------
+echo "=== G7615AV5: 无线出厂参数对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）==="
+SEED="target/linux/zte/zx279133/base-files/etc/hotplug.d/ieee80211/09-zte-mt76-mac"
+[ -f "$SEED" ] || { echo "ERROR: 未找到无线 seed 脚本 $SEED（上游结构变了，需人工复核）"; exit 1; }
+python3 - "$SEED" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+# (说明, 原串, 新串, 要求命中次数)
+rules = [
+    ("country CN->US", 'wireless.$sec.country=CN', 'wireless.$sec.country=US', 1),
+    ("2g htmode 条件去 HE20 触发", 'if [ -z "$htmode" ] || [ "$htmode" = "HE20" ]; then', 'if [ -z "$htmode" ]; then', 1),
+    ("2g htmode HE40->HE20", 'wireless.$sec.htmode=HE40', 'wireless.$sec.htmode=HE20', 1),
+    ("2g channel 6->1", 'wireless.$sec.channel=6', 'wireless.$sec.channel=1', 1),
+    ("5g channel 36->44", 'wireless.$sec.channel=36', 'wireless.$sec.channel=44', 1),
+]
+for name, old, new, want in rules:
+    got = s.count(old)
+    if got != want:
+        print(f"ERROR: {name} 命中 {got} 次（期望 {want}），上游可能已改，拒绝继续")
+        sys.exit(1)
+    s = s.replace(old, new)
+    print(f"  OK: {name}")
+open(p, "w", encoding="utf-8").write(s)
+# 复核最终结果
+for token in ['country=US', 'wireless.$sec.htmode=HE20', 'wireless.$sec.channel=1',
+              'wireless.$sec.htmode=HE160', 'wireless.$sec.channel=44']:
+    if token not in s:
+        print(f"ERROR: 复核失败，缺少 {token}")
+        sys.exit(1)
+print("PASS: 无线 seed 出厂参数已对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）")
+PYEOF
+
+# ------------------------------------------------------------
 # 3) honk（eBPF 透明代理 + LuCI，kenzok8 官方源）
 # ------------------------------------------------------------
 echo "=== G7615AV5: honk feed（kenzok8 官方）==="
@@ -81,6 +120,21 @@ grep -q '^src-git honk ' feeds.conf || echo "src-git honk https://github.com/ken
 ./scripts/feeds update honk
 ./scripts/feeds install -p honk honk luci-app-honk 2>/dev/null || ./scripts/feeds install luci-app-honk
 echo "OK: honk feed 就位"
+
+# ------------------------------------------------------------
+# 3b) Tower（kenzok8 官方源，订阅/规则/配置导出工作台，配套 honk）
+#     Go 后端，走 feed + golang-package.mk；上游 packages feed 已提供 Go 1.26/1.27，
+#     满足 tower go.mod 要求的 Go 1.24。aarch64_cortex-a53 在作者编译验证列表内。
+# ------------------------------------------------------------
+echo "=== G7615AV5: tower feed（kenzok8 官方）==="
+grep -q '^src-git tower ' feeds.conf || echo "src-git tower https://github.com/kenzok8/openwrt-tower.git" >> feeds.conf
+./scripts/feeds update tower
+./scripts/feeds install -p tower tower luci-app-tower 2>/dev/null || ./scripts/feeds install tower luci-app-tower
+# packages feed 提供 golang-package.mk 与 ca-bundle，确保已安装（幂等）
+./scripts/feeds install ca-bundle 2>/dev/null || :
+{ [ -d package/feeds/tower/tower ] && [ -d package/feeds/tower/luci-app-tower ]; } \
+  && echo "OK: tower feed 就位（tower + luci-app-tower）" \
+  || { echo "ERROR: tower feed 接入失败（tower/luci-app-tower 未就位）"; exit 1; }
 
 # ------------------------------------------------------------
 # 4) OAF（destan19 官方源 + Linux7.3/GCC14 全套编译补丁）
