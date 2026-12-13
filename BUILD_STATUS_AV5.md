@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 7 次（最多 14 次）
-- 当前 GitHub run：`49056085345`
-- 最近更新：2026-12-13 11:48:58
+- 本次尝试：第 8 次（最多 14 次）
+- 当前 GitHub run：`49063606475`
+- 最近更新：2026-12-13 11:51:04
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -16,6 +16,7 @@
 | 2 | 49018586238 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 3 | 49026573088 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 6 | 49048000100 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| 7 | 49056085345 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -155,6 +156,16 @@
 [12-13 11:35:40]   heartbeat pushed to GitHub
 [12-13 11:45:54]   heartbeat pushed to GitHub
 [12-13 11:48:58]   run 49056085345 status=completed conclusion=failure
+[12-13 11:49:04]   failed steps: [('G7615AV5 (ZX279133, Wi-Fi on, 作者已实机验收)', 'Build firmware')]
+[12-13 11:49:09]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-13 11:49:09]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-13 11:49:09]   root-cause ccflags-y fix present in plugins.sh; forcing clean rebuild (no no-op skip)
+[12-13 11:49:09]   guard already softened
+[12-13 11:49:09]   cooling down 105s before retry...
+[12-13 11:50:54] === attempt 8 ===
+[12-13 11:50:54]   dispatching NEW run (previous attempt failed)...
+[12-13 11:51:03]   monitoring run 49063606475
+[12-13 11:51:04]   run 49063606475 status=in_progress conclusion=None
 
 ```
 
