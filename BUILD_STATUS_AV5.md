@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 4 次（最多 14 次）
-- 当前 GitHub run：`49037519746`
-- 最近更新：2026-12-13 08:52:07
+- 本次尝试：第 6 次（最多 14 次）
+- 当前 GitHub run：`49048000100`
+- 最近更新：2026-12-13 08:52:55
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -112,6 +112,10 @@
 [12-13 08:46:25]   poll error: RuntimeError('api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: IncompleteRead(10320 bytes read, 1541 more expected)')
 [12-13 08:47:51]   poll error: RuntimeError('api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: IncompleteRead(7580 bytes read, 4281 more expected)')
 [12-13 08:52:07]   run 49037519746 status=completed conclusion=cancelled
+[12-13 08:52:52] ========== BUILD GUARD START ==========
+[12-13 08:52:52] === attempt 6 ===
+[12-13 08:52:52]   monitoring run 49048000100
+[12-13 08:52:55]   run 49048000100 status=in_progress conclusion=None
 
 ```
 
