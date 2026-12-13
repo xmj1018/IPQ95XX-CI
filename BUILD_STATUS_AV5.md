@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 6 次（最多 14 次）
-- 当前 GitHub run：`49048000100`
-- 最近更新：2026-12-13 10:21:43
+- 本次尝试：第 7 次（最多 14 次）
+- 当前 GitHub run：`49056085345`
+- 最近更新：2026-12-13 10:23:35
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -15,6 +15,7 @@
 | 1 | 49008330575 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 2 | 49018586238 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 3 | 49026573088 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| 6 | 49048000100 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 
 ---
 
@@ -134,6 +135,16 @@
 [12-13 10:19:25]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49048000100: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-13 10:20:43]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49048000100: URLError(OSError('Tunnel connection failed: 502 Bad Gateway'))")
 [12-13 10:21:43]   run 49048000100 status=completed conclusion=failure
+[12-13 10:21:52]   failed steps: [('G7615AV5 (ZX279133, Wi-Fi on, 作者已实机验收)', 'Build firmware')]
+[12-13 10:21:55]   classified: MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3)
+[12-13 10:21:55]   applying fix for MAC80211_STRNCPY (mac80211 backports strncpy 隐式声明(GCC14/Linux7.3))
+[12-13 10:21:55]   root-cause ccflags-y fix present in plugins.sh; forcing clean rebuild (no no-op skip)
+[12-13 10:21:55]   guard already softened
+[12-13 10:21:55]   cooling down 90s before retry...
+[12-13 10:23:25] === attempt 7 ===
+[12-13 10:23:25]   dispatching NEW run (previous attempt failed)...
+[12-13 10:23:34]   monitoring run 49056085345
+[12-13 10:23:35]   run 49056085345 status=in_progress conclusion=None
 
 ```
 
