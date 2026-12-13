@@ -379,6 +379,18 @@ if [ -f "$KDEFAULT_MK" ]; then
     { echo "ERROR: kernel KCFLAGS 注入失败"; exit 1; }
 fi
 
+# Argon 左上角品牌名：官方 header.ut 的 .brand 直接渲染 ubus system.board 的 hostname，
+# 上面 hostname 已固化为 G7615AV5，故 Argon 左上角自动显示 G7615AV5（与 MaoFan 一致）。
+# 这里只做只读校验，确认官方模板仍旧读 hostname（上游若改成写死品牌则明确报警，不改源码）。
+ARGON_HDR="package/luci-theme-argon/ucode/template/themes/argon/header.ut"
+if [ -f "$ARGON_HDR" ]; then
+  grep -q "system', 'board'" "$ARGON_HDR" \
+    && echo "OK: Argon 左上角跟随 hostname=G7615AV5（官方模板读 system.board）" \
+    || echo "WARN: Argon header.ut 不再读 system.board，左上角品牌名需人工复核"
+else
+  echo "WARN: 未找到 Argon header.ut，跳过品牌名校验（左上角通常仍跟随 hostname）"
+fi
+
 # 设 Argon 为默认主题（MaoFan 作为可选安装保留）
 find feeds/luci/collections -type f -name Makefile \
   -exec sed -i 's/luci-theme-design/luci-theme-argon/g; s/luci-theme-bootstrap/luci-theme-argon/g' {} + 2>/dev/null || :
