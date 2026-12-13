@@ -263,6 +263,20 @@ for PKG in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
 done
 echo "OK: MaoFan 主题就位"
 
+# 左上角/登录页品牌名：作者 MaoFan 官方接口就是 UCI maofan.main.brand_title
+# （header.ut / sysauth.ut 读它，空则回退 version.distname=ZWRT）。用作者自带
+# 配置项把出厂值设成主机名 G7615AV5，不改主题源码、不动任何主题逻辑；
+# 用户在 LuCI「猫点饭 -> 概览」里仍可自行改（这是普通 UCI 项）。
+MF_CFG="package/maofan/maofan-data/root/etc/config/maofan"
+[ -f "$MF_CFG" ] || { echo "ERROR: 未找到 MaoFan 官方配置 $MF_CFG（上游结构变了，需人工复核）"; exit 1; }
+# 严格唯一命中：作者默认这一行是 option brand_title ''（空）
+[ "$(grep -c "option brand_title ''" "$MF_CFG")" -eq 1 ] || {
+  echo "ERROR: brand_title 默认行命中数!=1（上游可能已改或已设值），拒绝继续"; grep -n 'brand_title' "$MF_CFG"; exit 1; }
+sed -i "s/option brand_title ''/option brand_title 'G7615AV5'/" "$MF_CFG"
+grep -q "option brand_title 'G7615AV5'" "$MF_CFG" \
+  && echo "OK: MaoFan 品牌名=G7615AV5（左上角/登录页，作者官方 UCI 接口）" \
+  || { echo "ERROR: MaoFan brand_title 设置失败"; exit 1; }
+
 # ------------------------------------------------------------
 # 6) iStoreOS 几件套（istoreos 官方源，首页 quickstart 0.18.0 官方原样）
 # ------------------------------------------------------------
