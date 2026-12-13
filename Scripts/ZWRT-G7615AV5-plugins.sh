@@ -60,11 +60,17 @@ else
   echo "WARN: 未找到 $UCI_DEF，跳过"
 fi
 
-echo "=== G7615AV5: hostname 名牌 ==="
+echo "=== G7615AV5: hostname 名牌（LuCI 左上角显示的就是它）==="
 CFG_GEN="package/base-files/files/bin/config_generate"
 if [ -f "$CFG_GEN" ]; then
-  sed -i "s/\.hostname='ImmortalWrt'/.hostname='G7615AV5'/" "$CFG_GEN"
-  grep -q "hostname='G7615AV5'" "$CFG_GEN" && echo "OK: hostname=G7615AV5" || echo "WARN: hostname 替换未命中"
+  # 上游 next 默认是 .hostname='ZWRT'（不是 ImmortalWrt），必须是通配替换任何单引号字面值；
+  # 只命中带单引号的固定默认值，不会碰到 uci -q set "...hostname=$hostname" 那种运行时动态赋值。
+  sed -i -E "s/\.hostname='[^']*'/.hostname='G7615AV5'/" "$CFG_GEN"
+  grep -q "\.hostname='G7615AV5'" "$CFG_GEN" \
+    && echo "OK: hostname=G7615AV5（LuCI 左上角名牌）" \
+    || { echo "ERROR: hostname 替换失败，config_generate 结构变了，需人工复核"; exit 1; }
+else
+  echo "ERROR: 未找到 $CFG_GEN，hostname 无法设置"; exit 1
 fi
 
 # ------------------------------------------------------------
@@ -283,90 +289,25 @@ echo "=== G7615AV5: 全部插件/补丁接入完成 ==="
 echo "OK: Linux 7.3 strncpy 删除问题交由 patches/999-mac80211-trace-strncpy-include.patch 做 strscpy 源码替换"
 
 # ------------------------------------------------------------
-# 9) G7615AV5: 固定 LAN IP 192.168.76.1 + 强制 DHCP server + LAN 伪装
-#    根因：15_odhcpd 依据 board.json 的 lan protocol 决定 dhcpv4，
-#    G7615AV5 的 board.json 非 static -> V4MODE=disabled -> dhcp.lan.dhcpv4=disabled
-#    -> dnsmasq 不生成 dhcp-range、67 端口不监听 -> 有线拿不到 IP / WiFi 转圈。
-#    这里首次启动强制覆盖为 server，并把 LAN 固定为 192.168.76.1；
-#    用 marker 保护，用户后续自定义与 sysupgrade 保留配置不受影响。
+# 9) G7615AV5: 仅把出厂 LAN IP 改成 192.168.76.1（用户指定）
+#    背景：DHCP/WiFi 拿不到 IP 的根因（board.json 被并发/掉电写成 {}
+#    -> 15_odhcpd 读不到 @.network.lan.protocol=static -> dhcpv4=disabled）
+#    已由上游 next 分支官方提交根治：
+#      459403d04 board.json 掉电自愈 / c4b39e56f @.network 校验
+#      58810d950 jshn env 清理 / b245a3103 并发序列化+model校验
+#    故这里不再重复"强制 DHCP"，只做最小改动：把官方 99-zte-onu-network
+#    里的 ipaddr 从 192.168.1.1 精确替换为 192.168.76.1，保留作者全部逻辑
+#    与 marker 保护；作者日后更新该文件也不会与本改动冲突。
 # ------------------------------------------------------------
-echo "=== G7615AV5: 固定 LAN IP 192.168.76.1 + 强制 DHCP server ==="
+echo "=== G7615AV5: 出厂 LAN IP 固定为 192.168.76.1 ==="
 ONU_NET="package/zte/zte-pon-tools/files/99-zte-onu-network"
 [ -f "$ONU_NET" ] || { echo "ERROR: 未找到 $ONU_NET（上游结构变了，需人工复核）"; exit 1; }
-cat > "$ONU_NET" <<'ONU_EOF'
-#!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-only
-#
-# First-boot LAN defaults for G7615AV5 (and other non-SR1010 ZX279133 ONUs).
-# G7615AV5: LAN IP fixed to 192.168.76.1; DHCP server force-enabled so wired
-# DHCP clients and WiFi clients always obtain an address out of the box.
-# Persistent markers keep user-customized settings across sysupgrade.
-
-. /lib/functions/system.sh
-
-case "$(board_name)" in
-zte,zx279133-sr1010|zte,zx279133-sr1010-max) exit 0 ;;
-esac
-
-# ---- force LAN DHCP server BEFORE any marker check ----
-# 15_odhcpd sets dhcp.lan.dhcpv4=disabled when board.json lan protocol != static.
-# Override unconditionally on first boot so 67/udp listens and WiFi gets an IP.
-if [ "$(uci -q get system.@system[0].g7615av5_dhcp_init)" != 1 ]; then
-  # fixed LAN IP (must run regardless of the legacy zte_onu_net_init marker)
-  uci -q set network.lan.device='br-lan'
-  uci -q set network.lan.proto='static'
-  uci -q set network.lan.ipaddr='192.168.76.1'
-  uci -q set network.lan.netmask='255.255.255.0'
-  # force DHCP server on LAN
-  uci -q set dhcp.lan.dhcpv4='server'
-  uci -q set dhcp.lan.dhcpv6='server'
-  uci -q set dhcp.lan.ra='server'
-  # LAN masquerade: needed when a downstream router's WAN is plugged into a LAN port
-  uci -q show firewall 2>/dev/null | while IFS= read -r line; do
-    case "$line" in
-      firewall.*=zone)
-        sec=${line%%=*}
-        [ "$(uci -q get "$sec.name")" = lan ] && uci -q set "$sec.masq=1"
-        ;;
-    esac
-  done
-  uci -q set system.@system[0].g7615av5_dhcp_init='1'
-  uci -q commit network
-  uci -q commit dhcp
-  uci -q commit firewall
-  uci -q commit system
-fi
-
-[ "$(uci -q get system.@system[0].zte_onu_net_init)" = 1 ] && exit 0
-
-uci -q set network.lan.device=br-lan
-uci -q set network.lan.proto=static
-uci -q set network.lan.ipaddr=192.168.76.1
-uci -q set network.lan.netmask=255.255.255.0
-
-if [ -e /proc/device-tree/chosen/zte,sg351-safe-network ] || \
-   [ -e /proc/device-tree/chosen/zte,onu-safe-network ]; then
-  uci -q set network.lan.auto=0
-else
-  uci -q set network.lan.auto=1
-fi
-
-uci -q show network | while IFS= read -r line; do
-  case "$line" in
-    network.*=device)
-      section=${line%%=*}
-      [ "$(uci -q get "$section.name")" = br-lan ] &&
-        uci -q set "$section.vlan_filtering=0"
-      ;;
-  esac
-done
-
-uci -q set system.@system[0].zte_onu_net_init=1
-uci -q commit network
-uci -q commit system
-exit 0
-ONU_EOF
-chmod +x "$ONU_NET"
-grep -q '192.168.76.1' "$ONU_NET" && grep -q "dhcp.lan.dhcpv4='server'" "$ONU_NET" && grep -q 'g7615av5_dhcp_init' "$ONU_NET" \
-  && echo "OK: 99-zte-onu-network 已重写：IP=192.168.76.1 + DHCP server 强制开启 + LAN 伪装" \
-  || { echo "ERROR: 99-zte-onu-network 重写校验失败"; exit 1; }
+grep -q 'network.lan.ipaddr=192.168.1.1' "$ONU_NET" || {
+  grep -q 'network.lan.ipaddr=192.168.76.1' "$ONU_NET" \
+    && echo "OK: LAN IP 已是 192.168.76.1（无需重复改）" \
+    || { echo "ERROR: 官方 99-zte-onu-network 的 ipaddr 行结构与预期不符，需人工复核"; exit 1; }
+}
+sed -i 's/network\.lan\.ipaddr=192\.168\.1\.1/network.lan.ipaddr=192.168.76.1/g' "$ONU_NET"
+grep -q 'network.lan.ipaddr=192.168.76.1' "$ONU_NET" \
+  && echo "OK: 99-zte-onu-network 出厂 IP = 192.168.76.1（DHCP/无线由官方源码修复）" \
+  || { echo "ERROR: LAN IP 替换失败"; exit 1; }
