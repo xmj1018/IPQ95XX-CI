@@ -83,3 +83,8 @@
 [12-13 08:22:58]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: URLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)'))")
 [12-13 08:23:03]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': schannel: failed to receive handshake, SSL/TLS connection failed\n")
 [12-13 08:33:23]   heartbeat pushed to GitHub
+[12-13 08:43:33]   heartbeat pushed to GitHub
+[12-13 08:44:59]   poll error: RuntimeError('api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: IncompleteRead(8949 bytes read, 2912 more expected)')
+[12-13 08:46:25]   poll error: RuntimeError('api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: IncompleteRead(10320 bytes read, 1541 more expected)')
+[12-13 08:47:51]   poll error: RuntimeError('api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: IncompleteRead(7580 bytes read, 4281 more expected)')
+[12-13 08:52:07]   run 49037519746 status=completed conclusion=cancelled
