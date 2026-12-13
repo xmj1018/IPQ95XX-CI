@@ -3,9 +3,9 @@
 > 本文件由后台守护进程自动推送，打开即可看到最新状态。固件在本仓库 **Releases** 页下载。
 
 - 状态：**🔄 自动编译/修复中**
-- 本次尝试：第 8 次（最多 14 次）
-- 当前 GitHub run：`49063606475`
-- 最近更新：2026-12-13 11:51:09
+- 本次尝试：第 10 次（最多 14 次）
+- 当前 GitHub run：`49064683293`
+- 最近更新：2026-12-13 12:04:34
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -17,6 +17,7 @@
 | 3 | 49026573088 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 6 | 49048000100 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
 | 7 | 49056085345 | MAC80211_STRNCPY | mac80211 backports strncpy 隐式声明(GCC14/Linux7.3) |
+| 8 | 49063606475 | BAD_PATCH_PATH | ccflags-y 写入不存在的 net/cfg80211/Makefile 导致 Prepare 失败; 已改为标准 OpenWrt patch |
 
 ---
 
@@ -166,6 +167,11 @@
 [12-13 11:50:54]   dispatching NEW run (previous attempt failed)...
 [12-13 11:51:03]   monitoring run 49063606475
 [12-13 11:51:04]   run 49063606475 status=in_progress conclusion=None
+[12-13 11:51:13]   heartbeat pushed to GitHub
+[12-13 12:04:31] ========== BUILD GUARD START ==========
+[12-13 12:04:31] === attempt 10 ===
+[12-13 12:04:31]   monitoring run 49064683293
+[12-13 12:04:34]   run 49064683293 status=in_progress conclusion=None
 
 ```
 
