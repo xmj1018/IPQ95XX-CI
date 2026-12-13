@@ -5,7 +5,7 @@
 - 状态：**🔄 自动编译/修复中**
 - 本次尝试：第 4 次（最多 14 次）
 - 当前 GitHub run：`49037519746`
-- 最近更新：2026-12-13 08:22:58
+- 最近更新：2026-12-13 08:33:18
 - 已降级插件：无
 
 ## 失败与修复历史
@@ -105,6 +105,7 @@
 [12-13 08:11:46]   heartbeat pushed to GitHub
 [12-13 08:21:25]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: URLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)'))")
 [12-13 08:22:58]   poll error: RuntimeError("api failed /repos/xmj1018/IPQ95XX-CI/actions/runs/49037519746: URLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)'))")
+[12-13 08:23:03]   heartbeat push skipped: RuntimeError("git push origin main FAILED: fatal: unable to access 'https://github.com/xmj1018/IPQ95XX-CI.git/': schannel: failed to receive handshake, SSL/TLS connection failed\n")
 
 ```
 
