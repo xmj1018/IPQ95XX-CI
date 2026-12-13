@@ -51,10 +51,19 @@ jobs:
         run: |
           cd wrt
           [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          # 磁盘管理器(sbwml 官方) + 分区扩容(sirpdboy 官方)：与 HG5585F 同款官方源
+          echo "src-git partexp https://github.com/sirpdboy/luci-app-partexp.git" >> feeds.conf
+          echo "src-git diskman https://github.com/sbwml/luci-app-diskman.git" >> feeds.conf
           echo "=== 生效的 feeds.conf ==="
           cat feeds.conf
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          # 确认两个插件已索引（缺一则中止，避免 defconfig 静默漏包）
+          for p in luci-app-partexp luci-app-diskman; do
+            ls -d package/feeds/*/"$p" >/dev/null 2>&1 \
+              && echo "OK      $p" \
+              || { echo "ERROR: $p 未被 feeds 索引，中止"; exit 1; }
+          done
 
       - name: Cache downloads
         uses: actions/cache@v4
@@ -101,7 +110,9 @@ jobs:
             PACKAGE_luci-theme-maofan PACKAGE_nlbwmon \
             PACKAGE_quickstart PACKAGE_luci-app-quickstart PACKAGE_luci-app-store \
             PACKAGE_luci-app-istorex PACKAGE_taskd PACKAGE_luci-lib-taskd \
-            PACKAGE_luci-theme-argon; do
+            PACKAGE_luci-theme-argon \
+            PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp \
+            PACKAGE_zram-swap PACKAGE_kmod-zram; do
             if grep -q "^CONFIG_${p}=y" .config; then
               echo "  OK  $p"
             else
