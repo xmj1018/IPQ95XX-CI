@@ -51,14 +51,14 @@ jobs:
         run: |
           cd wrt
           [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
-          # 磁盘管理器(sbwml 官方) + 分区扩容(sirpdboy 官方)：与 HG5585F 同款官方源
+          # 磁盘管理器(sbwml 官方) + 分区扩容(sirpdboy 官方)：作者本人源头官方仓库
           echo "src-git partexp https://github.com/sirpdboy/luci-app-partexp.git" >> feeds.conf
           echo "src-git diskman https://github.com/sbwml/luci-app-diskman.git" >> feeds.conf
           echo "=== 生效的 feeds.conf ==="
           cat feeds.conf
           ./scripts/feeds update -a
           ./scripts/feeds install -a
-          # 确认两个插件已索引（缺一则中止，避免 defconfig 静默漏包）
+          # 确认两插件已索引（缺一则中止，避免 defconfig 静默漏包）
           for p in luci-app-partexp luci-app-diskman; do
             ls -d package/feeds/*/"$p" >/dev/null 2>&1 \
               && echo "OK      $p" \
@@ -73,7 +73,7 @@ jobs:
           restore-keys: |
             zwrt-g7615av5-dl-
 
-      - name: Apply plugins (honk / OAF / MaoFan / iStoreOS / Argon+黑字修复 / 无线strncpy修复)
+      - name: Apply plugins (纯净版 - honk / OAF / MaoFan)
         run: |
           bash Scripts/ZWRT-G7615AV5-plugins.sh "$GITHUB_WORKSPACE/wrt"
 
@@ -108,11 +108,8 @@ jobs:
             PACKAGE_kmod-oaf PACKAGE_appfilter PACKAGE_luci-app-oaf \
             PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
             PACKAGE_luci-theme-maofan PACKAGE_nlbwmon \
-            PACKAGE_quickstart PACKAGE_luci-app-quickstart PACKAGE_luci-app-store \
-            PACKAGE_luci-app-istorex PACKAGE_taskd PACKAGE_luci-lib-taskd \
-            PACKAGE_luci-theme-argon \
-            PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp \
-            PACKAGE_zram-swap PACKAGE_kmod-zram; do
+            PACKAGE_luci-app-store PACKAGE_luci-lib-taskd PACKAGE_taskd \
+            PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp; do
             if grep -q "^CONFIG_${p}=y" .config; then
               echo "  OK  $p"
             else
@@ -164,8 +161,10 @@ jobs:
             - 基于 fxfall/ZWRT **next 分支**（ImmortalWrt v25.12.1 + Linux 7.3.8），上游 commit ${{ env.UPSTREAM_COMMIT }}
             - **原生 MT7916 Wi-Fi 6**：mt76(mt7915e) + wpad-openssl + zte-wlan-caldata，DTS PCIe/WOE 上游已开（作者已实机验收 913Mbps）
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON / **0-CPU WOE 无线卸载**
-            - 插件：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题 / iStoreOS 几件套(首页官方原样) / Argon 官方 3.2.0(已修选中黑字 bug)
+            - **精简版**：官方源码默认 + 叠加 honk(eBPF/含内核 BTF) / OAF 应用过滤 / MaoFan 主题 / 应用商店 luci-app-store(仅商店，无 iStoreOS 首页) / 磁盘管理 / 分区扩容
+            - 无线名/IP/hostname 全用官方默认，未做任何改名/改址/改名牌
+            - 驱动全按官方：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON / 0-CPU WOE 无线卸载
+            - 无线名/主机名/IP 全部官方默认：SSID ZWRT-2G/5G、IP 192.168.1.1（未做任何改名/改址）
             - 保留 ZWRT 全家桶（PON / IPTV / Prism / ZTE SQM 等）
-            - 默认 IP：192.168.1.1
             - 配置：Config/ZWRT-G7615AV5.config；补丁：Scripts/ZWRT-G7615AV5-plugins.sh
             - 产物：sysupgrade.bin（正式刷写）+ initramfs.itb（tftpboot 内存验证，零风险）
