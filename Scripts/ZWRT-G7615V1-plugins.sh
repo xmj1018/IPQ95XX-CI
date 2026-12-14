@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # ============================================================
 # ZWRT G7615 V1 插件/补丁接入
-#   1) DTS 打开 PCIe/WOE（让 MT7916 无线可用，本机型核心修复）
+#   1) 只读校验官方 DTS 已原生启用 PCIe/WOE（不修改源码）
 #   2) honk（eBPF 透明代理，作者 kenzok8 官方源）
 #   3) OAF 应用过滤（destan19 官方源，含 Linux7.3/GCC14 编译补丁）
 #   4) MaoFan 主题（huladabang 官方源，4 包全装）
+# 无线(eeprom/caldata)、PON、2.5G 全部沿用 ZWRT 官方 next 原生实现。
 # 加速驱动（NPU/AES/BTTL SEC/SQM/PON/无线卸载）随 ZWRT 源码默认 +
 # .config 显式选中，不在此脚本处理。
 # 用法：ZWRT-G7615V1-plugins.sh <ZWRT源码目录>
@@ -15,56 +16,32 @@ OWRT_ROOT="${1:?usage: ZWRT-G7615V1-plugins.sh <zwrt-root>}"
 cd "$OWRT_ROOT"
 
 # ------------------------------------------------------------
-# 1) DTS：打开 PCIe 0/1/2 + MSI 0/1/2 + WOE
-# 下游 G7615 原厂 DTS 为"冷启动避让"把 PCIe/WOE 全 disabled（约 60%
-# 冷启动会挂在 15200000.pcie probe），代价是 MT7916 无线完全不可用。
-# 用户要求无线必须可用，故显式打开。风险：冷启动可能偶发卡死，已用
-# initramfs 内存镜像验证流程兜底，不动 Flash 即可回退。
-# 用 sed 按"节点段内 status"精确替换，不依赖行号（云端 clone 最新版行号会变）。
+# 1) 校验官方 DTS 已原生启用 PCIe0/1 + WOE（不再自行改 DTS）
+#    上游 a89eb086 (12-14) 已正式收编 ZX279132/G7615 V1，官方 DTS 内
+#    &pcie0 / &pcie1 / &woe 均为 status="okay"；356d4469 进一步修了
+#    M6.17-OPEN 冷启动 PCIe AXI 挂死与 UBI sysupgrade。
+#    此处只做只读校验，一旦上游结构变化立即报错，绝不回退到自改 DTS。
 # ------------------------------------------------------------
-echo "=== G7615V1: 打 DTS 补丁，打开 PCIe/WOE（无线必需）==="
+echo "=== G7615V1: 校验官方 DTS 已启用 PCIe/WOE（不修改源码）==="
 DTS="target/linux/zte/files/arch/arm64/boot/dts/zte/zx279132-zte-g7615.dts"
-[ -f "$DTS" ] || { echo "ERROR: 未找到 G7615 DTS: $DTS（上游结构变了，需人工复核）"; exit 1; }
-
-# 用 python 做"节点块内 status"替换，避免误伤 leds/keys 里的 disabled
+[ -f "$DTS" ] || { echo "ERROR: 未找到官方 G7615 DTS: $DTS"; exit 1; }
 python3 - "$DTS" <<'PYEOF'
 import re, sys
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
-# 需要打开的节点：msi0..2, pcie0..2, woe
-nodes = ["msi0", "msi1", "msi2", "pcie0", "pcie1", "pcie2", "woe"]
-for n in nodes:
-    # 匹配 &node { ... }; 整段，段内把 status = "disabled" 换成 "okay"
-    pat = re.compile(r'(&' + re.escape(n) + r'\s*\{)(.*?)(\};)', re.S)
-    m = pat.search(s)
+expect = {"pcie0": "okay", "pcie1": "okay", "woe": "okay", "pcie2": "disabled"}
+for n, want in expect.items():
+    m = re.search(r'&' + n + r'\s*\{(.*?)\};', s, re.S)
     if not m:
-        print(f"WARN: 未找到节点 &{n}，跳过")
-        continue
-    body = m.group(2)
-    if 'status = "disabled"' in body:
-        body2 = body.replace('status = "disabled"', 'status = "okay"', 1)
-        s = s[:m.start(2)] + body2 + s[m.end(2):]
-        print(f"OK: &{n} disabled -> okay")
-    elif 'status = "okay"' in body:
-        print(f"OK: &{n} 已是 okay")
-    else:
-        # 没有 status 行则补一行（woe 段有 memory-region，加在 status 位置）
-        print(f"WARN: &{n} 段内无 status 行，需人工确认")
-open(p, "w", encoding="utf-8").write(s)
-# 校验：这 7 个节点都不能再是 disabled
-s2 = open(p, encoding="utf-8").read()
-bad = []
-for n in nodes:
-    m = re.search(r'&' + re.escape(n) + r'\s*\{(.*?)\};', s2, re.S)
-    if m and 'status = "disabled"' in m.group(1):
-        bad.append(n)
-assert not bad, f"以下节点仍为 disabled: {bad}"
-print("PASS: PCIe/MSI/WOE 全部打开")
+        print(f"ERROR: 官方 DTS 缺节点 &{n}"); sys.exit(1)
+    got = "okay" if 'status = "okay"' in m.group(1) else (
+          "disabled" if 'status = "disabled"' in m.group(1) else "none")
+    if got != want:
+        print(f"ERROR: &{n} status={got}, 期望 {want}（上游结构变了，需人工复核）"); sys.exit(1)
+    print(f"  OK: &{n} = {want}")
+print("PASS: 官方 DTS PCIe/WOE 状态符合预期，无需补丁")
 PYEOF
-
-# 更新 DTS 顶部注释，说明已被本构建改写，避免误导后来人
-sed -i 's#cold-boot PCIe PHY/clock handoff on ZX279132 intermittently hangs the AXI#NOTE: re-enabled by G7615V1 build for MT7916 Wi-Fi (cold-boot risk accepted). Original note: cold-boot PCIe PHY/clock handoff on ZX279132 intermittently hangs the AXI#' "$DTS" 2>/dev/null || :
-echo "OK: DTS 补丁完成"
+echo "OK: 官方 DTS 校验通过"
 
 # ------------------------------------------------------------
 # 2) 修正 apk 软件源（vsean 302 跳板间歇截断，沿用作者其它机型验证过的修法）
@@ -183,6 +160,21 @@ for pkg in maofan-data maofan-stun luci-app-maofan luci-theme-maofan; do
   cp -af "$MF_TMP/packages/$pkg" "package/maofan/$pkg"
 done
 grep -q '^PKG_VERSION:=1' "$MF_TMP/packages/luci-theme-maofan/Makefile" && echo "OK: MaoFan 包就位"
+
+# 左上角/登录页品牌名：作者 MaoFan 官方接口就是 UCI maofan.main.brand_title
+# （header.ut / sysauth.ut 读它，空则回退 version.distname=ZWRT/OpenWrt）。
+# 复用 AV5 已验证方案：用作者自带配置项把出厂值设成主机名 G7615V1，不改主题源码。
+# 用户在 LuCI「猫点饭 -> 概览」里仍可自行改（这是普通 UCI 项）。
+MF_CFG="package/maofan/maofan-data/root/etc/config/maofan"
+[ -f "$MF_CFG" ] || { echo "ERROR: 未找到 MaoFan 官方配置 $MF_CFG（上游结构变了，需人工复核）"; exit 1; }
+# 严格唯一命中：作者默认这一行是 option brand_title ''（空）
+[ "$(grep -c "option brand_title ''" "$MF_CFG")" -eq 1 ] || {
+  echo "ERROR: brand_title 默认行命中数!=1（上游可能已改或已设值），拒绝继续"; grep -n 'brand_title' "$MF_CFG"; exit 1; }
+sed -i "s/option brand_title ''/option brand_title 'G7615V1'/" "$MF_CFG"
+grep -q "option brand_title 'G7615V1'" "$MF_CFG" \
+  && echo "OK: MaoFan 品牌名=G7615V1（左上角/登录页，作者官方 UCI 接口）" \
+  || { echo "ERROR: MaoFan brand_title 设置失败"; exit 1; }
+
 rm -rf "$MF_TMP"
 # 清掉 feeds 里可能同名包，避免冲突
 for PKG in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
@@ -247,39 +239,10 @@ echo "OK: Linux 7.3 strncpy 删除问题交由 patches/999-mac80211-trace-strncp
 # MAC80211_STRNCPY_FIXED
 
 # ------------------------------------------------------------
-# 8) G7615V1: 无线出厂参数对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）
-#    改首次启动 seed 脚本 09-zte-mt76-mac 默认值；有 zte_defaults_seeded
-#    marker 保护，用户后续在 LuCI 改的设置不会被覆盖。严格唯一命中校验。
+# 8) 无线信道/国家码：完全沿用官方 next 默认，不再自行改 seed
+#    （官方 09-zte-mt76-mac 负责 macaddr_base 与 CN/HE40/HE160 出厂值）
 # ------------------------------------------------------------
-echo "=== G7615V1: 无线出厂参数对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）==="
-SEED="target/linux/zte/zx279133/base-files/etc/hotplug.d/ieee80211/09-zte-mt76-mac"
-[ -f "$SEED" ] || { echo "ERROR: 未找到无线 seed 脚本 $SEED（上游结构变了，需人工复核）"; exit 1; }
-python3 - "$SEED" <<'PYEOF'
-import sys
-p = sys.argv[1]
-s = open(p, encoding="utf-8").read()
-rules = [
-    ("country CN->US", 'wireless.$sec.country=CN', 'wireless.$sec.country=US', 1),
-    ("2g htmode 条件去 HE20 触发", 'if [ -z "$htmode" ] || [ "$htmode" = "HE20" ]; then', 'if [ -z "$htmode" ]; then', 1),
-    ("2g htmode HE40->HE20", 'wireless.$sec.htmode=HE40', 'wireless.$sec.htmode=HE20', 1),
-    ("2g channel 6->1", 'wireless.$sec.channel=6', 'wireless.$sec.channel=1', 1),
-    ("5g channel 36->44", 'wireless.$sec.channel=36', 'wireless.$sec.channel=44', 1),
-]
-for name, old, new, want in rules:
-    got = s.count(old)
-    if got != want:
-        print(f"ERROR: {name} 命中 {got} 次（期望 {want}），上游可能已改，拒绝继续")
-        sys.exit(1)
-    s = s.replace(old, new)
-    print(f"  OK: {name}")
-open(p, "w", encoding="utf-8").write(s)
-for token in ['country=US', 'wireless.$sec.htmode=HE20', 'wireless.$sec.channel=1',
-              'wireless.$sec.htmode=HE160', 'wireless.$sec.channel=44']:
-    if token not in s:
-        print(f"ERROR: 复核失败，缺少 {token}")
-        sys.exit(1)
-print("PASS: 无线 seed 出厂参数已对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）")
-PYEOF
+echo "OK: 无线信道/国家码沿用官方 next 默认（不改动 seed 脚本）"
 
 # ------------------------------------------------------------
 # 9) G7615V1: 出厂 SSID / 加密 / 密码固化
@@ -376,14 +339,12 @@ grep -q 'network.lan.ipaddr=192.168.75.1' "$ONU_NET" \
   || { echo "ERROR: LAN IP 替换失败"; exit 1; }
 
 # ------------------------------------------------------------
-# 12) G7615V1: PON 光模块总开关默认开 + 真实出厂参数固化（CMCC 可用基准）
-#     上游 next 12-14 的 #223 (78e5fc4) 把 pon.main.enabled 默认改成 0，
-#     开机激光常暗、zte-pond 不启动 —— 这正是群友"PON 口识别不了"的根因。
-#     CMCC 固件无此开关，插上即用。这里恢复默认开，并把从本机 CMCC 固件
-#     导出的真实出厂参数(SN/regid/LOID/vendor_id)固化进 /etc/config/pon，
-#     即使 parameter tags 分区读不到也能注册（零点阵分区被擦的双保险）。
-#     用户在 LuCI「PON」里改的设置仍在（enabled_set/only_if_empty 保护）。
-# ------------------------------------------------------------
+# 12) G7615V1: PON 光模块总开关默认开 + 本机出厂参数固化
+#     上游 #223 (78e5fc4) 把 pon.main.enabled 默认改成 0（安全默认），
+#     需显式打开才能点亮激光、启动 zte-pond。同时把本机光模块真实出厂
+#     参数 (SN/regid/LOID/vendor_id) 固化进 /etc/config/pon，即使
+#     parameter tags 分区异常也能注册上线（用户 LuCI 改动仍保留）。
+#     官方 next 的 PON 光口驱动/校准/OMCI 全部沿用，无任何第三方固件代码。
 echo "=== G7615V1: PON 总开关默认开 + 真实出厂参数固化 ==="
 PON_CFG="package/zte/zte-pon-tools/files/pon.config"
 [ -f "$PON_CFG" ] || { echo "ERROR: 未找到 $PON_CFG（上游结构变了，需人工复核）"; exit 1; }
