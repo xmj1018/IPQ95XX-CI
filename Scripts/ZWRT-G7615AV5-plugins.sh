@@ -166,16 +166,21 @@ echo "OK: honk feed 就位"
 # 3b) Tower（kenzok8 官方源，订阅/规则/配置导出工作台，配套 honk）
 #     Go 后端，走 feed + golang-package.mk；上游 packages feed 已提供 Go 1.26/1.27，
 #     满足 tower go.mod 要求的 Go 1.24。aarch64_cortex-a53 在作者编译验证列表内。
+#     2026-12-14 用户要求：不再编进固件，后期自行单独安装。默认停用，原代码保留可回滚。
 # ------------------------------------------------------------
-echo "=== G7615AV5: tower feed（kenzok8 官方）==="
-grep -q '^src-git tower ' feeds.conf || echo "src-git tower https://github.com/kenzok8/openwrt-tower.git" >> feeds.conf
-./scripts/feeds update tower
-./scripts/feeds install -p tower tower luci-app-tower 2>/dev/null || ./scripts/feeds install tower luci-app-tower
-# packages feed 提供 golang-package.mk 与 ca-bundle，确保已安装（幂等）
-./scripts/feeds install ca-bundle 2>/dev/null || :
-{ [ -d package/feeds/tower/tower ] && [ -d package/feeds/tower/luci-app-tower ]; } \
-  && echo "OK: tower feed 就位（tower + luci-app-tower）" \
-  || { echo "ERROR: tower feed 接入失败（tower/luci-app-tower 未就位）"; exit 1; }
+if [ "${G7615AV5_ENABLE_TOWER:-0}" = "1" ]; then
+  echo "=== G7615AV5: tower feed（kenzok8 官方）==="
+  grep -q '^src-git tower ' feeds.conf || echo "src-git tower https://github.com/kenzok8/openwrt-tower.git" >> feeds.conf
+  ./scripts/feeds update tower
+  ./scripts/feeds install -p tower tower luci-app-tower 2>/dev/null || ./scripts/feeds install tower luci-app-tower
+  # packages feed 提供 golang-package.mk 与 ca-bundle，确保已安装（幂等）
+  ./scripts/feeds install ca-bundle 2>/dev/null || :
+  { [ -d package/feeds/tower/tower ] && [ -d package/feeds/tower/luci-app-tower ]; } \
+    && echo "OK: tower feed 就位（tower + luci-app-tower）" \
+    || { echo "ERROR: tower feed 接入失败（tower/luci-app-tower 未就位）"; exit 1; }
+else
+  echo "=== G7615AV5: tower 已按用户要求停用（不编译进固件，后期自行安装）==="
+fi
 
 # ------------------------------------------------------------
 # 4) OAF（destan19 官方源 + Linux7.3/GCC14 全套编译补丁）
