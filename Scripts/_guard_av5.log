@@ -286,3 +286,85 @@
 [12-14 05:33:04] [step] using fresh release g7615av5-261213-2123 (created 2026-12-13T19:51:09Z)
 [12-14 05:33:13] [step] downloaded zwrt-zte-zx279133-zte_g7615av5-initramfs.itb (55308872 bytes)
 [12-14 05:33:22] [step] downloaded zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin (64850197 bytes)
+[12-14 05:33:26]   committed+pushed: guard: BUILD SUCCESS - firmware ready in Releases | synced log/status to GitHub
+[12-14 05:33:26] [step] BUILD_SUCCESS
+[12-14 05:33:26] [step] FIRMWARE=C:\Users\xmj1018\WorkBuddy\2026-11-24-01-26-46\G7615AV5-固件\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb (55308872 bytes)
+[12-14 05:33:26] [step] FIRMWARE=C:\Users\xmj1018\WorkBuddy\2026-11-24-01-26-46\G7615AV5-固件\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin (64850197 bytes)
+[12-14 05:33:26] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 05:50:37] [step] === AV5 单步守护 ===
+[12-14 05:50:37] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 05:50:37] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 06:50:33] [step] === AV5 单步守护 ===
+[12-14 06:50:33] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 06:50:33] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 07:50:50] [step] === AV5 单步守护 ===
+[12-14 07:50:50] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 07:50:50] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 07:51:28] [step] === AV5 单步守护 ===
+[12-14 07:51:28] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 07:51:28] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 09:03:50] [step] === AV5 单步守护 ===
+[12-14 09:03:50] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 09:03:50] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 10:03:20] [step] === AV5 单步守护 ===
+[12-14 10:03:20] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 10:03:20] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 11:02:11] [step] === AV5 单步守护 ===
+[12-14 11:02:11] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 11:02:11] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 11:50:39] [step] === AV5 单步守护 ===
+[12-14 11:50:39] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 11:50:39] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 12:50:35] [step] === AV5 单步守护 ===
+[12-14 12:50:35] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 12:50:35] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 13:50:40] [step] === AV5 单步守护 ===
+[12-14 13:50:40] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 13:50:40] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 14:53:59] [step] === AV5 单步守护 ===
+[12-14 14:53:59] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 14:53:59] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 15:50:35] [step] === AV5 单步守护 ===
+[12-14 15:50:35] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 15:50:35] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 16:50:24] [step] === AV5 单步守护 ===
+[12-14 16:50:24] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 16:50:24] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 17:50:56] [step] === AV5 单步守护 ===
+[12-14 17:50:56] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 17:50:56] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 18:50:53] [step] === AV5 单步守护 ===
+[12-14 18:50:53] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 18:50:53] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 19:51:00] [step] === AV5 单步守护 ===
+[12-14 19:51:00] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 19:51:00] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 20:51:20] [step] === AV5 单步守护 ===
+[12-14 20:51:20] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 20:51:20] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-14 21:50:42] [step] === AV5 单步守护 ===
+[12-14 21:50:42] [step] 状态已是成功，无需操作。固件：[['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-initramfs.itb', 55308872], ['C:\\Users\\xmj1018\\WorkBuddy\\2026-11-24-01-26-46\\G7615AV5-固件\\zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin', 64850197]]
+[12-14 21:50:42] [step] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-15 02:25:04] [step] === AV5 单步守护 ===
+[12-15 02:25:06] [step] run 49359832712 status=in_progress conclusion=None
+[12-15 02:25:06] [step] 编译进行中，本次不改动，等待下次检查。
+[12-15 02:45:07] [step] === AV5 单步守护 ===
+[12-15 02:45:09] [step] run 49359832712 status=in_progress conclusion=None
+[12-15 02:45:09] [step] 编译进行中，本次不改动，等待下次检查。
+[12-15 03:08:33] [step] === AV5 单步守护 ===
+[12-15 03:08:35] [step] run 49359832712 status=in_progress conclusion=None
+[12-15 03:08:35] [step] 编译进行中，本次不改动，等待下次检查。
+[12-15 03:28:36] [step] === AV5 单步守护 ===
+[12-15 03:28:37] [step] run 49359832712 status=in_progress conclusion=None
+[12-15 03:28:37] [step] 编译进行中，本次不改动，等待下次检查。
+[12-15 03:48:38] [step] === AV5 单步守护 ===
+[12-15 03:48:39] [step] run 49359832712 status=in_progress conclusion=None
+[12-15 03:48:39] [step] 编译进行中，本次不改动，等待下次检查。
+[12-15 04:08:40] [step] === AV5 单步守护 ===
+[12-15 04:08:41] [step] run 49359832712 status=in_progress conclusion=None
+[12-15 04:08:41] [step] 编译进行中，本次不改动，等待下次检查。
+[12-15 04:28:42] [step] === AV5 单步守护 ===
+[12-15 04:28:43] [step] run 49359832712 status=completed conclusion=success
+[12-15 04:28:45] [step] using fresh release g7615av5-261214-2022 (created 2026-12-14T20:19:16Z)
+[12-15 04:28:52] [step] downloaded zwrt-zte-zx279133-zte_g7615av5-initramfs.itb (48245468 bytes)
+[12-15 04:29:03] [step] downloaded zwrt-zte-zx279133-zte_g7615av5-squashfs-sysupgrade.bin (53483797 bytes)
