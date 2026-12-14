@@ -415,4 +415,32 @@ for token in ["option enabled '1'", "option serial_number 'ZTEGD44407D0'",
 print("PASS: PON 总开关默认开 + 真实出厂参数已固化（SN/regid/LOID/vendor_id）")
 PYEOF
 
+echo "=== G7615V1: kernel 镜像上限 8M -> 12M（BTF内核9.89M超8M，U-Boot全空间槽为12M）==="
+PONMK="target/linux/zte/image/pon-onus.mk"
+[ -f "$PONMK" ] || { echo "ERROR: 未找到 $PONMK（上游结构变了，需人工复核）"; exit 1; }
+python3 - "$PONMK" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+needle = "define Device/zte_g7615\n"
+if s.count(needle) != 1:
+    print("ERROR: zte_g7615 device 块命中 %d 次（期望 1）" % s.count(needle)); sys.exit(1)
+start = s.index(needle)
+end = s.find("\nendef", start)
+block = s[start:end]
+if "KERNEL_SIZE := 12288k" in block:
+    print("  OK: KERNEL_SIZE 已是 12288k (12M)，无需修改")
+else:
+    dtsline = "  DEVICE_DTS := zx279132-zte-g7615\n"
+    if block.count(dtsline) != 1:
+        print("ERROR: DEVICE_DTS 行命中 %d 次，上游结构变了" % block.count(dtsline)); sys.exit(1)
+    block2 = block.replace(dtsline, dtsline + "  KERNEL_SIZE := 12288k\n", 1)
+    s = s[:start] + block2 + s[end:]
+    open(p, "w", encoding="utf-8").write(s)
+    print("  OK: KERNEL_SIZE 8192k(继承模板) -> 12288k (12M)，覆盖写入 zte_g7615 块")
+PYEOF
+grep -A8 "define Device/zte_g7615$" "$PONMK" | grep -q "KERNEL_SIZE := 12288k" \
+  && echo "PASS: G7615V1 kernel 镜像上限 = 12M（12288k）" \
+  || { echo "ERROR: KERNEL_SIZE 覆盖失败，拒绝继续"; exit 1; }
+
 echo "=== G7615V1: 全部插件/补丁接入完成 ==="
