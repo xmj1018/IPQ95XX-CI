@@ -434,14 +434,12 @@ grep -q 'network.lan.ipaddr=192.168.76.1' "$ONU_NET" \
   || { echo "ERROR: LAN IP 替换失败"; exit 1; }
 
 # ------------------------------------------------------------
-# 10) G7615AV5: WAN PPPoE 拨号 + VLAN 926 固化（用户指定，实机验证配置）
-#     照抄用户验证可用的 network 配置：pon.926(8021q vid926) + wan pppoe
-#     (15833683228/666888) + wan6 dhcpv6。用独立 marker g7615av5_pppoe_init
-#     保护，用户后续在 LuCI 改 WAN 不会被覆盖。不整体覆盖 network 文件，
-#     以免把机器特定的 MAC/DUID 写死（刷到别机冲突）。
-#     上游 14-zte-pon-wan-guard 已支持 pon.926 L3 WAN 并自动加防火墙 wan 区。
+# 10) G7615AV5: WAN PPPoE 拨号 + VLAN 926 固化 —— 已按用户要求停用 (2026-12-14)
+#     用户要求：不再在固件里预设 PPPoE 账号密码和 VLAN 926，刷机后自行在 LuCI 配 WAN。
+#     下面原固化代码保留仅供参考/回滚，默认不执行（G7615AV5_DISABLE_PPPOE_SEED 默认 1）。
+#     注意：kmod-pppoe / ppp-mod-pppoe 软件包保留，否则用户自己配 PPPoE 时没有拨号组件。
 # ------------------------------------------------------------
-echo "=== G7615AV5: WAN PPPoE + VLAN 926 固化 ==="
+if [ "${G7615AV5_DISABLE_PPPOE_SEED:-1}" != "1" ]; then
 python3 - "$ONU_NET" <<'PYEOF'
 import sys
 p = sys.argv[1]
@@ -495,3 +493,5 @@ for t in tokens:
         print(f"ERROR: 复核缺少 {t}"); sys.exit(1)
 print("PASS: PPPoE + VLAN 926 固化块已写入")
 PYEOF
+fi
+echo "OK: G7615AV5 PPPoE/VLAN 固化已停用，WAN 由用户自行配置"
