@@ -80,7 +80,28 @@ jobs:
           restore-keys: |
             zwrt-g7615v1-dl-
 
-      - name: Apply plugins (honk / OAF / MaoFan / Argon / iStoreOS)
+      - name: 预置实测能连的 MT7916 静态 eeprom（移植 CMCC 校准数据，覆盖官方运行时提取）
+        run: |
+          # 背景：本机 V1 官方 zte-wlan-caldata 运行时从出厂分区提取失败
+          #       （dmesg: eeprom load fail, use default bin）→ 能搜到但连不上。
+          # 官方 11-mt7916-caldata hotplug 第 6 行：
+          #       [ -e "/lib/firmware/$FIRMWARE" ] && exit 0
+          #   即目标 eeprom 已存在就跳过提取、不覆盖。因此把实测能连的 4KiB
+          #   静态 eeprom 预置进 files/（编译自动覆盖进 rootfs），驱动直接用它。
+          echo "=== G7615V1: 预置 MT7916 静态 eeprom ==="
+          SRC="files/lib/firmware/mediatek/mt7916_eeprom.bin"
+          [ -f "$SRC" ] || { echo "ERROR: 静态 eeprom 文件缺失 $SRC"; exit 1; }
+          GOT_MD5=$(md5sum "$SRC" | cut -d' ' -f1)
+          [ "$GOT_MD5" = "8724e3d823a2ecbfba18c1535cc16b4c" ] \
+            || { echo "ERROR: eeprom md5 异常($GOT_MD5)，不是实测能连那份，拒绝编译"; exit 1; }
+          [ "$(stat -c%s "$SRC")" = "4096" ] \
+            || { echo "ERROR: eeprom 大小异常(非 4096 字节)，拒绝编译"; exit 1; }
+          mkdir -p wrt/files/lib/firmware/mediatek
+          cp -f "$SRC" wrt/files/lib/firmware/mediatek/mt7916_eeprom.bin
+          echo "OK: 静态 eeprom 已预置（md5=$GOT_MD5, 4096B）→ /lib/firmware/mediatek/mt7916_eeprom.bin"
+          echo "    官方 caldata hotplug 检测到文件已存在即跳过，驱动直接用此校准数据"
+
+      - name: Apply plugins (honk / OAF / MaoFan / store)
         run: |
           bash Scripts/ZWRT-G7615V1-plugins.sh "$GITHUB_WORKSPACE/wrt"
 
@@ -113,13 +134,12 @@ jobs:
       - name: Configure
         run: |
           cd wrt
-          # ---- 无线校准(eeprom/caldata)完全走官方 next 原生实现 ----
-          # 上游 a89eb086 已正式收编 ZX279132/G7615 V1，并重写 zte-wlan-caldata：
-          # 从出厂只读 "wlan"/"wlan_ext"/"parameter tags" 分区提取真实 4KiB EEPROM
-          # + TAGH0201 偏移/JFFS2 CRC 加固，派生真实 2.4G/5G MAC，只写 RAM 不改 flash。
-          # 不再预置任何静态 eeprom，也不再照搬第三方固件的校准数据。
-          echo "OK: 无线校准沿用官方 zte-wlan-caldata（从出厂分区提取，无静态 eeprom）"
-          echo "    可在首次启动 dmesg 核对无 'eeprom load fail' 再根据结果排查"
+          # ---- 无线校准：预置实测能连的静态 eeprom（已在上一 step 拷进 wrt/files/）----
+          # 官方 zte-wlan-caldata 运行时提取在本机失败（连不上），故改用预置的
+          # 实测能连 4KiB eeprom；官方 11-mt7916-caldata hotplug 检测到文件已存在
+          # 即 exit 0 跳过，不覆盖。MAC seed 仍走官方（macaddr_base 派生）。
+          echo "OK: 静态 eeprom 已预置，官方 caldata hotplug 将跳过不覆盖"
+          echo "    dmesg 应无 'eeprom load fail, use default bin'"
 
           cp -f "$GITHUB_WORKSPACE/Config/ZWRT-G7615V1.config" .config
           make defconfig
@@ -134,9 +154,8 @@ jobs:
             PACKAGE_luci-app-honk PACKAGE_honk KERNEL_DEBUG_INFO_BTF \
             PACKAGE_kmod-oaf PACKAGE_appfilter PACKAGE_luci-app-oaf \
             PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
-            PACKAGE_luci-theme-maofan PACKAGE_luci-theme-argon PACKAGE_nlbwmon \
-            PACKAGE_quickstart PACKAGE_luci-app-quickstart PACKAGE_luci-app-store \
-            PACKAGE_luci-app-istorex PACKAGE_taskd PACKAGE_luci-lib-taskd \
+            PACKAGE_luci-theme-maofan PACKAGE_nlbwmon \
+            PACKAGE_luci-app-store PACKAGE_taskd PACKAGE_luci-lib-taskd \
             PACKAGE_luci-lib-xterm \
             PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp \
             PACKAGE_zram-swap PACKAGE_kmod-zram \
@@ -195,12 +214,12 @@ jobs:
           body: |
             ### ZTE ZXHN G7615 V1 (ZWRT 官方 next, Wi-Fi + 硬件加速)
             - 基于 fxfall/ZWRT **官方 next 分支**（ImmortalWrt v25.12 + Linux 7.3.8），上游 commit ${{ env.UPSTREAM_COMMIT }}
-            - **完全采用官方源码**：G7615 V1 已由上游 a89eb086 正式收编，PCIe/WOE、MT7916 无线、caldata 提取、2.5G(XMAC1/XPCS1 RTL8221B)、PON 全部走官方原生实现，无第三方固件代码/静态 eeprom
-            - 无线校准：官方 zte-wlan-caldata 从出厂只读分区提取真实 EEPROM + 派生 MAC（只写 RAM），首次启动可 `dmesg | grep -i eeprom` 核对
+            - 精简版（对齐 AV5）：官方源码 + 用户点名插件；PCIe/WOE、2.5G(XMAC1/XPCS1 RTL8221B)、PON、MAC seed 全部官方原生
+            - **无线修复**：本机官方 caldata 运行时提取失败（能搜到连不上），故移植实测能连的 4KiB 静态 eeprom 预置到 /lib/firmware/mediatek/mt7916_eeprom.bin；官方 hotplug 检测到已存在即跳过不覆盖。MAC 派生仍走官方 seed
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON
-            - 新增：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题 / Argon 主题 / iStoreOS 全套(StoreOS)
-            - 小内存优化：zram 压缩内存当 swap；新增磁盘管理(diskman) + 分区扩容(partexp)
-            - 保留 ZWRT 全家桶（PON / IPTV / Prism / ZTE SQM 等）
+            - 插件：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题(名牌 G7615V1) / luci-app-store 应用商店(仅商店)
+            - 小内存优化：zram 压缩内存当 swap；磁盘管理(diskman) + 分区扩容(partexp)
+            - 不装 Argon / iStoreOS 首页风格，保留 ZWRT 全家桶（PON / IPTV / Prism / ZTE SQM 等）
             - 无线国家码 US（放开信道/功率）；主机名/无线名：G7615V1 / G7615V1-2.4G / G7615V1-5G，密码 buzhidao625896
             - 默认 IP：192.168.75.1（DHCP server 官方默认，br-lan vlan_filtering=0）
             - 配置：Config/ZWRT-G7615V1.config；插件：Scripts/ZWRT-G7615V1-plugins.sh

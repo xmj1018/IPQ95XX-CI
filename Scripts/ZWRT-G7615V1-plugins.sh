@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # ============================================================
-# ZWRT G7615 V1 插件/补丁接入
-#   1) 只读校验官方 DTS 已原生启用 PCIe/WOE（不修改源码）
-#   2) honk（eBPF 透明代理，作者 kenzok8 官方源）
-#   3) OAF 应用过滤（destan19 官方源，含 Linux7.3/GCC14 编译补丁）
-#   4) MaoFan 主题（huladabang 官方源，4 包全装）
-# 无线(eeprom/caldata)、PON、2.5G 全部沿用 ZWRT 官方 next 原生实现。
-# 8) 无线国家码 CN->US（用户指定，改写官方 seed，放开信道/功率限制）
-# 加速驱动（NPU/AES/BTTL SEC/SQM/PON/无线卸载）随 ZWRT 源码默认 +
-# .config 显式选中，不在此脚本处理。
-# 小内存优化：zram-swap + kmod-zram；磁盘管理(diskman) + 分区扩容(partexp) 在 .config + workflow feed 注入。
+# ZWRT G7615 V1 —— 精简版插件接入（对齐 AV5，2026-12-15）
+#   完全按 fxfall/ZWRT next 官方源码编译，只叠加用户点名的插件：
+#     1) 只读校验官方 DTS 已原生启用 PCIe/WOE（不修改源码）
+#     2) honk（eBPF 透明代理，作者 kenzok8 官方源）+ 内核 BTF（在 .config）
+#     3) OAF（destan19 官方源 + Linux7.3/GCC14 编译补丁）
+#     4) MaoFan 主题（huladabang 官方源，4 包 + nlbwmon；左上角名牌 G7615V1）
+#     5) 应用商店 luci-app-store（istoreos 官方源，仅商店，不要 iStoreOS 首页全家桶）
+#     6) 磁盘管理(diskman) + 分区扩容(partexp) + zram：在 .config + workflow feed 注入
+# 无线：移植 CMCC 那份实测能连的 4KiB 静态 eeprom（由 workflow 预置到 files/），
+#       官方 11-mt7916-caldata 检测到文件已存在即跳过，不覆盖；其余 caldata/MAC seed 沿用官方。
+# 保留 V1 机型专属定制：SSID G7615V1-2.4G/5G + 密码、LAN IP 192.168.75.1、
+#       国家码 US、PON 出厂参数、KERNEL_SIZE 12M（非"加的插件"，是 V1 正常工作前提）。
+# 不装 Argon / iStoreOS 首页风格(quickstart/istorex)，不预置首页卡片、不注入 appfilter 重定向。
+# 加速驱动（NPU/AES/BTTL SEC/SQM/PON/无线卸载）随 ZWRT 源码默认 + .config 显式选中。
 # 用法：ZWRT-G7615V1-plugins.sh <ZWRT源码目录>
 # ============================================================
 set -euo pipefail
@@ -195,39 +199,24 @@ fi
 echo "OK: MaoFan 主题就位并设为默认"
 
 # ------------------------------------------------------------
-# 6b) iStoreOS 几件套（istoreos 官方源，首页 quickstart 0.18.0 官方原样）
-#     复用 AV5 已验证方案；不预置首页卡片、不注入 appfilter 重定向。
+# 6b) 应用商店 luci-app-store（istoreos 官方源，仅商店，不要 iStoreOS 首页全家桶）
+#     对齐 AV5 已验证方案；不克隆 istoreos-app-hub、不注入 quickstart/istorex。
 # ------------------------------------------------------------
-echo "=== G7615V1: iStoreOS 几件套（istoreos 官方源）==="
-ISTORE_HUB="./package/_istoreos-app-hub"
+echo "=== G7615V1: 应用商店 luci-app-store（istoreos 官方源，仅商店）==="
 ISTORE_LUCI="./package/_istoreos-luci"
-rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
-git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istoreos-app-hub.git "$ISTORE_HUB"
-git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istore.git "$ISTORE_LUCI"
-for PKG in quickstart luci-app-quickstart luci-app-istorex luci-app-store taskd luci-lib-taskd luci-lib-xterm; do
+rm -rf "$ISTORE_LUCI"
+git clone --depth 1 --single-branch --branch main https://github.com/istoreos/istore.git "$ISTORE_LUCI"
+for PKG in luci-app-store luci-lib-taskd taskd luci-lib-xterm; do
+  [ -d "$ISTORE_LUCI/luci/$PKG" ] || { echo "ERROR: istoreos 官方源缺包 $PKG"; exit 1; }
   find ./feeds/luci/ ./feeds/packages/ -maxdepth 4 -type d -iname "*$PKG*" -exec rm -rf {} + 2>/dev/null || :
+  rm -rf "./package/$PKG"
+  cp -af "$ISTORE_LUCI/luci/$PKG" "./package/$PKG"
 done
-copy_istore_pkg() {
-  local src="$1" name="$2"
-  [ -d "$src" ] || { echo "ERROR: 官方包源不存在: $src"; exit 1; }
-  rm -rf "./package/$name"
-  cp -af "$src" "./package/$name"
-}
-copy_istore_pkg "$ISTORE_HUB/apps/istorex/luci-app-istorex" luci-app-istorex
-copy_istore_pkg "$ISTORE_LUCI/luci/luci-app-store"      luci-app-store
-copy_istore_pkg "$ISTORE_LUCI/luci/taskd"               taskd
-copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-taskd"      luci-lib-taskd
-copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-xterm"      luci-lib-xterm
-QS_MK="$ISTORE_HUB/apps/quickstart/quickstart/Makefile"
-grep -q 'PKG_SOURCE_URL:=https://github.com/istoreos/quickstart/releases/download/' "$QS_MK" || {
-  echo "ERROR: quickstart 非作者官方 release 源，终止"; exit 1; }
-QS_HASH=$(grep '^PKG_HASH:=' "$QS_MK" | cut -d= -f2 | tr -d ' \r')
-echo "$QS_HASH" | grep -qE '^[0-9a-f]{64}$' || { echo "ERROR: quickstart PKG_HASH 异常($QS_HASH)"; exit 1; }
-echo "OK: quickstart 官方源 + hash 校验通过"
-copy_istore_pkg "$ISTORE_HUB/apps/quickstart/quickstart"          quickstart
-copy_istore_pkg "$ISTORE_HUB/apps/quickstart/luci-app-quickstart" luci-app-quickstart
-rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
-echo "OK: iStoreOS 几件套就位（首页官方原样，不预置卡片、不注入 appfilter 重定向）"
+grep -q 'luci-lib-taskd' "$ISTORE_LUCI/luci/luci-app-store/Makefile" \
+  && echo "OK: luci-app-store 官方源依赖链确认" \
+  || { echo "ERROR: luci-app-store Makefile 异常"; exit 1; }
+rm -rf "$ISTORE_LUCI"
+echo "OK: 应用商店就位（仅 store，无 iStoreOS 首页/quickstart/istorex）"
 
 # ------------------------------------------------------------
 # 7) mac80211 strncpy：复用 AV5 已验证的源码级 patch
@@ -308,40 +297,9 @@ print("PASS: 出厂 SSID/加密/密码已固化（G7615V1-2.4G / G7615V1-5G）")
 PYEOF
 
 # ------------------------------------------------------------
-# 10) G7615V1: Argon 官方主题（jerrykuku master 3.2.0）+ 选中项黑字 bug 修复
-#     与猫饭并存（猫饭设为默认，Argon 可在 LuCI 切换）。字体用官方自带。
+# 10) 精简版：不装 Argon 主题（对齐 AV5，只用 MaoFan）
 # ------------------------------------------------------------
-echo "=== G7615V1: Argon 官方主题（jerrykuku master）+ 黑字 bug 修复 ==="
-rm -f package/feeds/luci/luci-theme-argon
-rm -rf package/luci-theme-argon
-git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
-grep -q '^PKG_VERSION:=3.2.0' package/luci-theme-argon/Makefile && echo "OK: Argon 3.2.0" || echo "WARN: Argon 非 3.2.0（更新版本），继续"
-for PKG in luci-app-argon-config luci-i18n-argon-config-zh-cn luci-i18n-argon-config-en; do
-  rm -rf "package/feeds/luci/$PKG" 2>/dev/null || :
-  find ./feeds/ -maxdepth 4 -type d -name "$PKG" -exec rm -rf {} + 2>/dev/null || :
-done
-ARGON_CSS="package/luci-theme-argon/htdocs/luci-static/argon/css/base.css"
-if [ -f "$ARGON_CSS" ] && ! grep -q "Argon selected white text" "$ARGON_CSS"; then
-  cat >> "$ARGON_CSS" <<'ARGON_WHITE_TEXT_EOF'
-
-/* Argon selected white text (fix black-on-primary bug) */
-:root {
-  --light-on-primary: #ffffff !important;
-  --accent-text: #ffffff !important;
-}
-.main-left .nav > li > :is(a, button):first-child.active,
-.main-left .nav > li > :is(a, button):first-child.active::after,
-.main-left .nav > li > :is(a, button):first-child.active .menu-icon,
-.main-left .nav > li > :is(a, button):first-child:hover,
-.main-left .nav > li > :is(a, button):first-child:hover::after,
-.main-left .nav > li > :is(a, button):first-child:hover .menu-icon {
-  color: #ffffff !important;
-}
-ARGON_WHITE_TEXT_EOF
-  echo "OK: Argon base.css 已追加选中项白字覆盖（黑字 bug 已修）"
-else
-  echo "OK: Argon 白字覆盖已存在或文件缺失，跳过"
-fi
+echo "OK: 精简版不装 Argon 主题（对齐 AV5）"
 
 # ------------------------------------------------------------
 # 11) G7615V1: 出厂 LAN IP 固定为 192.168.75.1（用户指定）
