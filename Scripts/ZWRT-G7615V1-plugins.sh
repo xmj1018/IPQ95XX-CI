@@ -79,13 +79,19 @@ else
 fi
 
 # ------------------------------------------------------------
-# 3) hostname 名牌（避免左上角显示 ImmortalWrt）
+# 3) hostname 名牌（LuCI 左上角显示的就是它）
+#    上游 next 默认是 .hostname='ZWRT'（老版本是 ImmortalWrt），必须通配替换任何
+#    单引号字面值；只命中固定默认值，不会碰到运行时动态赋值。
 # ------------------------------------------------------------
 echo "=== G7615V1: hostname 名牌 ==="
 CFG_GEN="package/base-files/files/bin/config_generate"
 if [ -f "$CFG_GEN" ]; then
-  sed -i "s/\.hostname='ImmortalWrt'/.hostname='G7615V1'/" "$CFG_GEN"
-  grep -q "hostname='G7615V1'" "$CFG_GEN" && echo "OK: hostname=G7615V1" || echo "WARN: hostname 替换未命中"
+  sed -i -E "s/\.hostname='[^']*'/.hostname='G7615V1'/" "$CFG_GEN"
+  grep -q "\.hostname='G7615V1'" "$CFG_GEN" \
+    && echo "OK: hostname=G7615V1（LuCI 左上角名牌）" \
+    || { echo "ERROR: hostname 替换失败，config_generate 结构变了"; exit 1; }
+else
+  echo "ERROR: 未找到 $CFG_GEN，hostname 无法设置"; exit 1
 fi
 
 # ------------------------------------------------------------
@@ -195,49 +201,143 @@ fi
 echo "OK: MaoFan 主题就位并设为默认"
 
 # ------------------------------------------------------------
-# 7) mac80211 backports + Linux 7.3 / GCC14 编译修复（无线驱动必需）
-# 报错：net/mac80211/trace.h:1805 implicit declaration of 'strncpy'
-# 真正原因：内核 Makefile 在 EXTRA_CFLAGS 之后追加 -Werror=implicit-function-declaration，
-#           所以单独加 -Wno-error 会被后面的 -Werror 覆盖，日志里仍是 error。
-# 正确修法：在 EXTRA_CFLAGS 里强制 -include linux/string.h，让 strncpy 有声明，从根本上消除隐式声明。
+# 7) mac80211 strncpy：复用 AV5 已验证的源码级 patch
+#    Linux 7.3 删除 strncpy 声明，backports-6.18.55 的 trace.h 仍调用它。
+#    之前的 EXTRA_CFLAGS / KCFLAGS 注入对内核 kbuild 路径无效（会被 backports
+#    命令行覆盖），故废弃。改为标准 OpenWrt patch（strncpy -> strscpy），由
+#    workflow 在 Build/Patch 阶段安装到 mac80211/patches/build/ 自动应用。
+#    脚本内不再对 mac80211 做任何运行时改动。
 # ------------------------------------------------------------
-echo "=== G7615V1: mac80211 strncpy forced-include fix（无线必需）==="
-M80211_MK="package/kernel/mac80211/Makefile"
-if [ -f "$M80211_MK" ]; then
-  # 老补丁升级：已有 -Wno-error 但没有强制 include 时补上
-  if grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" && \
-     ! grep -q -- '-include linux/string.h' "$M80211_MK"; then
-    sed -i 's#-Wno-error=implicit-function-declaration #-Wno-error=implicit-function-declaration -include linux/string.h #' "$M80211_MK"
-  fi
-  # 全新补丁：直接把 -Wno-error + -include 一起注入
-  grep -q -- '-Wno-error=implicit-function-declaration' "$M80211_MK" || \
-    sed -i 's#EXTRA_CFLAGS="-I$(PKG_BUILD_DIR)/include#EXTRA_CFLAGS="-Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -include linux/string.h -I$(PKG_BUILD_DIR)/include#' "$M80211_MK"
-  if grep -q -- '-include linux/string.h' "$M80211_MK"; then
-    echo "OK: mac80211 EXTRA_CFLAGS forced-include linux/string.h"
-  else
-    echo "ERROR: mac80211 EXTRA_CFLAGS 强制 include 替换未命中（上游 Makefile 结构变了）"; exit 1
-  fi
+echo "OK: Linux 7.3 strncpy 删除问题交由 patches/999-mac80211-trace-strncpy-include.patch 做 strscpy 源码替换（复用 AV5 已验证方案）"
+# MAC80211_STRNCPY_FIXED
+
+# ------------------------------------------------------------
+# 8) G7615V1: 无线出厂参数对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）
+#    改首次启动 seed 脚本 09-zte-mt76-mac 默认值；有 zte_defaults_seeded
+#    marker 保护，用户后续在 LuCI 改的设置不会被覆盖。严格唯一命中校验。
+# ------------------------------------------------------------
+echo "=== G7615V1: 无线出厂参数对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）==="
+SEED="target/linux/zte/zx279133/base-files/etc/hotplug.d/ieee80211/09-zte-mt76-mac"
+[ -f "$SEED" ] || { echo "ERROR: 未找到无线 seed 脚本 $SEED（上游结构变了，需人工复核）"; exit 1; }
+python3 - "$SEED" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+rules = [
+    ("country CN->US", 'wireless.$sec.country=CN', 'wireless.$sec.country=US', 1),
+    ("2g htmode 条件去 HE20 触发", 'if [ -z "$htmode" ] || [ "$htmode" = "HE20" ]; then', 'if [ -z "$htmode" ]; then', 1),
+    ("2g htmode HE40->HE20", 'wireless.$sec.htmode=HE40', 'wireless.$sec.htmode=HE20', 1),
+    ("2g channel 6->1", 'wireless.$sec.channel=6', 'wireless.$sec.channel=1', 1),
+    ("5g channel 36->44", 'wireless.$sec.channel=36', 'wireless.$sec.channel=44', 1),
+]
+for name, old, new, want in rules:
+    got = s.count(old)
+    if got != want:
+        print(f"ERROR: {name} 命中 {got} 次（期望 {want}），上游可能已改，拒绝继续")
+        sys.exit(1)
+    s = s.replace(old, new)
+    print(f"  OK: {name}")
+open(p, "w", encoding="utf-8").write(s)
+for token in ['country=US', 'wireless.$sec.htmode=HE20', 'wireless.$sec.channel=1',
+              'wireless.$sec.htmode=HE160', 'wireless.$sec.channel=44']:
+    if token not in s:
+        print(f"ERROR: 复核失败，缺少 {token}")
+        sys.exit(1)
+print("PASS: 无线 seed 出厂参数已对齐（US / 2.4G ch1 HE20 / 5G ch44 HE160）")
+PYEOF
+
+# ------------------------------------------------------------
+# 9) G7615V1: 出厂 SSID / 加密 / 密码固化
+#    上游 wifi-scripts/mac80211.uc 默认 SSID 写死 ZWRT-${band}、加密 none、密码空。
+#    用户要求：SSID = 主机名+2.4G / 主机名+5G，即 G7615V1-2.4G / G7615V1-5G。
+#    改源码生成模板（源头），首次启动即正确；LuCI 里仍可自行改（只 seed 一次）。
+# ------------------------------------------------------------
+echo "=== G7615V1: 出厂 SSID/加密/密码固化（G7615V1-2.4G / G7615V1-5G）==="
+WIFI_UC="package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
+[ -f "$WIFI_UC" ] || { echo "ERROR: 未找到 $WIFI_UC（上游结构变了，需人工复核）"; exit 1; }
+python3 - "$WIFI_UC" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+rules = [
+    ("SSID ZWRT->G7615V1-2.4G/5G",
+     'let default_ssid = `ZWRT-${uc(band_name)}`;',
+     "let default_ssid = band_name === '2g' ? 'G7615V1-2.4G' : 'G7615V1-5G';", 1),
+    ("加密 none->psk2+ccmp",
+     "encryption = 'none';",
+     "encryption = 'psk2+ccmp';", 1),
+    ("密码 空->buzhidao625896",
+     'set ${si}.key=\'${defaults?.key || ""}\'',
+     'set ${si}.key=\'${defaults?.key || "buzhidao625896"}\'', 1),
+]
+for name, old, new, want in rules:
+    got = s.count(old)
+    if got != want:
+        print(f"ERROR: {name} 命中 {got} 次（期望 {want}），上游可能已改，拒绝继续")
+        sys.exit(1)
+    s = s.replace(old, new)
+    print(f"  OK: {name}")
+open(p, "w", encoding="utf-8").write(s)
+for token in ["'G7615V1-2.4G'", "'G7615V1-5G'", "encryption = 'psk2+ccmp';", 'buzhidao625896']:
+    if token not in s:
+        print(f"ERROR: 复核失败，缺少 {token}")
+        sys.exit(1)
+print("PASS: 出厂 SSID/加密/密码已固化（G7615V1-2.4G / G7615V1-5G）")
+PYEOF
+
+# ------------------------------------------------------------
+# 10) G7615V1: Argon 官方主题（jerrykuku master 3.2.0）+ 选中项黑字 bug 修复
+#     与猫饭并存（猫饭设为默认，Argon 可在 LuCI 切换）。字体用官方自带。
+# ------------------------------------------------------------
+echo "=== G7615V1: Argon 官方主题（jerrykuku master）+ 黑字 bug 修复 ==="
+rm -f package/feeds/luci/luci-theme-argon
+rm -rf package/luci-theme-argon
+git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
+grep -q '^PKG_VERSION:=3.2.0' package/luci-theme-argon/Makefile && echo "OK: Argon 3.2.0" || echo "WARN: Argon 非 3.2.0（更新版本），继续"
+for PKG in luci-app-argon-config luci-i18n-argon-config-zh-cn luci-i18n-argon-config-en; do
+  rm -rf "package/feeds/luci/$PKG" 2>/dev/null || :
+  find ./feeds/ -maxdepth 4 -type d -name "$PKG" -exec rm -rf {} + 2>/dev/null || :
+done
+ARGON_CSS="package/luci-theme-argon/htdocs/luci-static/argon/css/base.css"
+if [ -f "$ARGON_CSS" ] && ! grep -q "Argon selected white text" "$ARGON_CSS"; then
+  cat >> "$ARGON_CSS" <<'ARGON_WHITE_TEXT_EOF'
+
+/* Argon selected white text (fix black-on-primary bug) */
+:root {
+  --light-on-primary: #ffffff !important;
+  --accent-text: #ffffff !important;
+}
+.main-left .nav > li > :is(a, button):first-child.active,
+.main-left .nav > li > :is(a, button):first-child.active::after,
+.main-left .nav > li > :is(a, button):first-child.active .menu-icon,
+.main-left .nav > li > :is(a, button):first-child:hover,
+.main-left .nav > li > :is(a, button):first-child:hover::after,
+.main-left .nav > li > :is(a, button):first-child:hover .menu-icon {
+  color: #ffffff !important;
+}
+ARGON_WHITE_TEXT_EOF
+  echo "OK: Argon base.css 已追加选中项白字覆盖（黑字 bug 已修）"
 else
-  echo "WARN: mac80211 Makefile 未找到（feeds 未装？），跳过"
+  echo "OK: Argon 白字覆盖已存在或文件缺失，跳过"
 fi
 
-# ---- 根治：内核 kbuild 全局注入 linux/string.h ----
-# 上面改 package/kernel/mac80211/Makefile 的 EXTRA_CFLAGS 只作用于 backports 构建系统，
-# 但报错的 trace.o 由 linux-7.3.8/scripts/Makefile.build 编译，走内核 KBUILD_CFLAGS，
-# EXTRA_CFLAGS 传不进去，所以之前几次全部无效。KCFLAGS 是内核官方支持的环境变量注入点，
-# 一定会被追加到 KBUILD_CFLAGS，能从根本上消除 strncpy 隐式声明。
-echo "=== G7615V1: kernel KCFLAGS 强制 include linux/string.h（strncpy 根治）==="
-KDEFAULT_MK="include/kernel-defaults.mk"
-if [ -f "$KDEFAULT_MK" ]; then
-  grep -q -- '-include linux/string.h' "$KDEFAULT_MK" || \
-    echo 'export KCFLAGS += -include linux/string.h' >> "$KDEFAULT_MK"
-  grep -q -- '-include linux/string.h' "$KDEFAULT_MK" && \
-    echo "OK: kernel KCFLAGS += -include linux/string.h" || \
-    { echo "ERROR: kernel KCFLAGS 注入失败"; exit 1; }
-else
-  echo "ERROR: include/kernel-defaults.mk 未找到（源码结构变了）"; exit 1
-fi
-# MAC80211_STRNCPY_FIXED
-# MAC80211_FORCEINCLUDE_FIXED
+# ------------------------------------------------------------
+# 11) G7615V1: 出厂 LAN IP 固定为 192.168.75.1（用户指定）
+#    最小改动：把官方 99-zte-onu-network 里的 ipaddr 从 192.168.1.1
+#    精确替换为 192.168.75.1，保留作者全部逻辑与 marker 保护。
+#    DHCP/无线由上游 next 官方修复，不重复强制 DHCP。
+# ------------------------------------------------------------
+echo "=== G7615V1: 出厂 LAN IP 固定为 192.168.75.1 ==="
+ONU_NET="package/zte/zte-pon-tools/files/99-zte-onu-network"
+[ -f "$ONU_NET" ] || { echo "ERROR: 未找到 $ONU_NET（上游结构变了，需人工复核）"; exit 1; }
+grep -q 'network.lan.ipaddr=192.168.1.1' "$ONU_NET" || {
+  grep -q 'network.lan.ipaddr=192.168.75.1' "$ONU_NET" \
+    && echo "OK: LAN IP 已是 192.168.75.1（无需重复改）" \
+    || { echo "ERROR: 官方 99-zte-onu-network 的 ipaddr 行结构与预期不符，需人工复核"; exit 1; }
+}
+sed -i 's/network\.lan\.ipaddr=192\.168\.1\.1/network.lan.ipaddr=192.168.75.1/g' "$ONU_NET"
+grep -q 'network.lan.ipaddr=192.168.75.1' "$ONU_NET" \
+  && echo "OK: 99-zte-onu-network 出厂 IP = 192.168.75.1" \
+  || { echo "ERROR: LAN IP 替换失败"; exit 1; }
 
 echo "=== G7615V1: 全部插件/补丁接入完成 ==="

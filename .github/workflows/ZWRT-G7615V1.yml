@@ -64,9 +64,23 @@ jobs:
           restore-keys: |
             zwrt-g7615v1-dl-
 
-      - name: Apply plugins & DTS patch (PCIe/WOE on / honk / OAF / MaoFan)
+      - name: Apply plugins & DTS patch (PCIe/WOE on / honk / OAF / MaoFan / Argon)
         run: |
           bash Scripts/ZWRT-G7615V1-plugins.sh "$GITHUB_WORKSPACE/wrt"
+
+          # ---- 复用 AV5 已验证的 strscpy 源码级 patch（Linux 7.3 删了 strncpy 声明）----
+          # 之前 V1 用 sed 往解压后的 trace.h 头部插入 include，对内核 kbuild 路径无效
+          # （KCFLAGS/EXTRA_CFLAGS 都被 backports 命令行覆盖）。改用标准 OpenWrt patch，
+          # 在 Build/Patch 阶段由 backports 构建系统自动应用 strncpy -> strscpy。
+          echo "=== G7615V1: 安装 AV5 已验证的 strscpy patch ==="
+          grep -q 'strscpy(local_vifs\[i\].vif.vif_name' \
+            patches/999-mac80211-trace-strncpy-include.patch \
+            || { echo "ERROR: patch 未包含 strscpy 替换，拒绝编译"; exit 1; }
+          mkdir -p wrt/package/kernel/mac80211/patches/build
+          cp -f patches/999-mac80211-trace-strncpy-include.patch \
+                wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch
+          test -f wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch \
+            && echo "OK: strscpy patch 已安装" || { echo "ERROR: patch 安装失败"; exit 1; }
 
       - name: Configure
         run: |
@@ -84,7 +98,7 @@ jobs:
             PACKAGE_luci-app-honk PACKAGE_honk KERNEL_DEBUG_INFO_BTF \
             PACKAGE_kmod-oaf PACKAGE_appfilter PACKAGE_luci-app-oaf \
             PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
-            PACKAGE_luci-theme-maofan PACKAGE_nlbwmon; do
+            PACKAGE_luci-theme-maofan PACKAGE_luci-theme-argon PACKAGE_nlbwmon; do
             if grep -q "^CONFIG_${p}=y" .config; then
               echo "  OK  $p"
             else
@@ -102,35 +116,15 @@ jobs:
           cd wrt
           make download -j8
 
-          # ---- strncpy 源码级根治（100% 命中，绕开 CFLAGS/KCFLAGS 传递）----
-          # 报错点 net/mac80211/trace.h:1805 用的 strncpy 未声明；该 .o 由内核 kbuild
-          # 编译，backports 构建在命令行显式覆盖 KCFLAGS，EXTRA_CFLAGS/KCFLAGS 都到不了。
-          # 直接在解压后的 backports 源码 trace.h 头部强制 include linux/string.h。
-          echo "=== G7615V1: 源码级注入 linux/string.h 到 mac80211 backports ==="
-          patched=0
-          while IFS= read -r f; do
-            if grep -q -- '#include <linux/string.h>' "$f"; then
-              echo "  already patched: $f"
-            else
-              sed -i '1i #include <linux/string.h>' "$f"
-              echo "  PATCHED: $f"
-              patched=$((patched+1))
-            fi
-          done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
-          echo "  trace.h patched count: $patched"
+          # ---- strncpy 修复：复用 AV5 已验证的源码级 patch，Build/Patch 阶段自动应用 ----
+          # 校验的不是"文件存在"，而是补丁内容确实做了 strncpy -> strscpy 替换。
+          P=package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch
+          test -f "$P" || { echo "ERROR: strscpy patch 未就位，中止编译"; exit 1; }
+          grep -q 'strscpy(local_vifs\[i\].vif.vif_name' "$P" \
+            || { echo "ERROR: patch 内容不含 strscpy 替换，中止编译"; exit 1; }
+          echo "OK: strscpy patch 内容已确认，开始一次性编译"
 
-          # make download 可能只下 tarball 未解压；首次 make 会让 backports 解压。
-          # 因此先跑一次 make（允许失败），失败后再补一次补丁，然后用 V=s 重试。
-          make -j$(nproc) || {
-            echo "=== first make failed, re-patching backports source (now extracted) ==="
-            while IFS= read -r f; do
-              grep -q -- '#include <linux/string.h>' "$f" || {
-                sed -i '1i #include <linux/string.h>' "$f"
-                echo "  PATCHED (round2): $f"
-              }
-            done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
-            make -j1 V=s
-          }
+          make -j$(nproc) || make -j1 V=s
 
       - name: Collect firmware
         run: |
