@@ -6,8 +6,10 @@
 #   3) OAF 应用过滤（destan19 官方源，含 Linux7.3/GCC14 编译补丁）
 #   4) MaoFan 主题（huladabang 官方源，4 包全装）
 # 无线(eeprom/caldata)、PON、2.5G 全部沿用 ZWRT 官方 next 原生实现。
+# 8) 无线国家码 CN->US（用户指定，改写官方 seed，放开信道/功率限制）
 # 加速驱动（NPU/AES/BTTL SEC/SQM/PON/无线卸载）随 ZWRT 源码默认 +
 # .config 显式选中，不在此脚本处理。
+# 小内存优化：zram-swap + kmod-zram；磁盘管理(diskman) + 分区扩容(partexp) 在 .config + workflow feed 注入。
 # 用法：ZWRT-G7615V1-plugins.sh <ZWRT源码目录>
 # ============================================================
 set -euo pipefail
@@ -239,10 +241,32 @@ echo "OK: Linux 7.3 strncpy 删除问题交由 patches/999-mac80211-trace-strncp
 # MAC80211_STRNCPY_FIXED
 
 # ------------------------------------------------------------
-# 8) 无线信道/国家码：完全沿用官方 next 默认，不再自行改 seed
-#    （官方 09-zte-mt76-mac 负责 macaddr_base 与 CN/HE40/HE160 出厂值）
+# 8) 无线射频国家码：CN -> US（用户指定，放开信道/功率限制）
+#    官方 09-zte-mt76-mac 首次启动写 country=CN。这里改成 US，并把触发条件
+#    从"空或00才设"放宽为"非 US 即纠正"，确保 sysupgrade 保留旧配置时也生效。
+#    其余 macaddr_base / HE40 / HE160 出厂逻辑全部沿用官方，不做改动。
 # ------------------------------------------------------------
-echo "OK: 无线信道/国家码沿用官方 next 默认（不改动 seed 脚本）"
+echo "=== G7615V1: 无线国家码 CN -> US ==="
+SEED="target/linux/zte/zx279133/base-files/etc/hotplug.d/ieee80211/09-zte-mt76-mac"
+[ -f "$SEED" ] || { echo "ERROR: 未找到官方 seed: $SEED"; exit 1; }
+python3 - "$SEED" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old_val = 'wireless.$sec.country=CN'
+new_val = 'wireless.$sec.country=US'
+old_cond = 'if [ -z "$country" ] || [ "$country" = "00" ]; then'
+new_cond = 'if [ "$country" != "US" ]; then'
+if s.count(old_val) != 1 or s.count(old_cond) != 1:
+    print(f"ERROR: country命中={s.count(old_val)} 条件命中={s.count(old_cond)}，上游结构变了，拒绝继续")
+    sys.exit(1)
+s = s.replace(old_val, new_val).replace(old_cond, new_cond)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("PASS: 国家码 CN->US，条件放宽为 !=US（旧配置也纠正）")
+PYEOF
+grep -q 'wireless\.$sec\.country=US' "$SEED" \
+  && echo "OK: 官方 seed 国家码已设为 US" \
+  || { echo "ERROR: 国家码替换失败"; exit 1; }
 
 # ------------------------------------------------------------
 # 9) G7615V1: 出厂 SSID / 加密 / 密码固化

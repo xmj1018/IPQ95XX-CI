@@ -58,10 +58,19 @@ jobs:
         run: |
           cd wrt
           [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          # 磁盘管理器(sbwml 官方) + 分区扩容(sirpdboy 官方)：与 AV5/HG5585F 同款官方源
+          echo "src-git partexp https://github.com/sirpdboy/luci-app-partexp.git" >> feeds.conf
+          echo "src-git diskman https://github.com/sbwml/luci-app-diskman.git" >> feeds.conf
           echo "=== 生效的 feeds.conf ==="
           cat feeds.conf
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          # 确认两个插件已索引（缺一则中止，避免 defconfig 静默漏包）
+          for p in luci-app-partexp luci-app-diskman; do
+            ls -d package/feeds/*/"$p" >/dev/null 2>&1 \
+              && echo "OK      $p" \
+              || { echo "ERROR: $p 未被 feeds 索引，中止"; exit 1; }
+          done
 
       - name: Cache downloads
         uses: actions/cache@v4
@@ -129,6 +138,8 @@ jobs:
             PACKAGE_quickstart PACKAGE_luci-app-quickstart PACKAGE_luci-app-store \
             PACKAGE_luci-app-istorex PACKAGE_taskd PACKAGE_luci-lib-taskd \
             PACKAGE_luci-lib-xterm \
+            PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp \
+            PACKAGE_zram-swap PACKAGE_kmod-zram \
             PACKAGE_kmod-zte-npu-pon PACKAGE_zte-pon-tools PACKAGE_luci-app-zte-pon; do
             if grep -q "^CONFIG_${p}=y" .config; then
               echo "  OK  $p"
@@ -188,7 +199,8 @@ jobs:
             - 无线校准：官方 zte-wlan-caldata 从出厂只读分区提取真实 EEPROM + 派生 MAC（只写 RAM），首次启动可 `dmesg | grep -i eeprom` 核对
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON
             - 新增：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题 / Argon 主题 / iStoreOS 全套(StoreOS)
+            - 小内存优化：zram 压缩内存当 swap；新增磁盘管理(diskman) + 分区扩容(partexp)
             - 保留 ZWRT 全家桶（PON / IPTV / Prism / ZTE SQM 等）
-            - 主机名/无线名：G7615V1 / G7615V1-2.4G / G7615V1-5G，密码 buzhidao625896
+            - 无线国家码 US（放开信道/功率）；主机名/无线名：G7615V1 / G7615V1-2.4G / G7615V1-5G，密码 buzhidao625896
             - 默认 IP：192.168.75.1（DHCP server 官方默认，br-lan vlan_filtering=0）
             - 配置：Config/ZWRT-G7615V1.config；插件：Scripts/ZWRT-G7615V1-plugins.sh
