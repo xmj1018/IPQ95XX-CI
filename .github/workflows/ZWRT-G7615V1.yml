@@ -134,6 +134,11 @@ jobs:
             || { echo "ERROR: patch 内容不含 strscpy 替换，中止编译"; exit 1; }
           echo "OK: strscpy patch 内容已确认，开始一次性编译"
 
+          # STRNCPY_FALLBACK: 若 patch 因行号漂移未应用，直接改解压后的源码兜底
+          while IFS= read -r f; do
+            grep -q "strscpy(local_vifs[i].vif.vif_name" "$f" && continue
+            sed -i "s/strncpy(local_vifs\[i\].vif.vif_name/strscpy(local_vifs[i].vif.vif_name/" "$f" || true
+          done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
           make -j$(nproc) || make -j1 V=s
 
       - name: Collect firmware
