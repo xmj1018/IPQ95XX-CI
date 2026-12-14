@@ -375,4 +375,44 @@ grep -q 'network.lan.ipaddr=192.168.75.1' "$ONU_NET" \
   && echo "OK: 99-zte-onu-network 出厂 IP = 192.168.75.1" \
   || { echo "ERROR: LAN IP 替换失败"; exit 1; }
 
+# ------------------------------------------------------------
+# 12) G7615V1: PON 光模块总开关默认开 + 真实出厂参数固化（CMCC 可用基准）
+#     上游 next 12-14 的 #223 (78e5fc4) 把 pon.main.enabled 默认改成 0，
+#     开机激光常暗、zte-pond 不启动 —— 这正是群友"PON 口识别不了"的根因。
+#     CMCC 固件无此开关，插上即用。这里恢复默认开，并把从本机 CMCC 固件
+#     导出的真实出厂参数(SN/regid/LOID/vendor_id)固化进 /etc/config/pon，
+#     即使 parameter tags 分区读不到也能注册（零点阵分区被擦的双保险）。
+#     用户在 LuCI「PON」里改的设置仍在（enabled_set/only_if_empty 保护）。
+# ------------------------------------------------------------
+echo "=== G7615V1: PON 总开关默认开 + 真实出厂参数固化 ==="
+PON_CFG="package/zte/zte-pon-tools/files/pon.config"
+[ -f "$PON_CFG" ] || { echo "ERROR: 未找到 $PON_CFG（上游结构变了，需人工复核）"; exit 1; }
+python3 - "$PON_CFG" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+rules = [
+    ("PON总开关 0->1", "option enabled '0'", "option enabled '1'", 1),
+    ("SN", "option serial_number ''", "option serial_number 'ZTEGD44407D0'", 1),
+    ("regid", "option registration_id ''", "option registration_id 'GD44407D0'", 1),
+    ("LOID", "option loid ''", "option loid 'ZJ1000003422764'", 1),
+    ("vendor_id", "option vendor_id ''", "option vendor_id 'ZTEG'", 1),
+]
+for name, old, new, want in rules:
+    got = s.count(old)
+    if got != want:
+        print(f"ERROR: {name} 命中 {got} 次（期望 {want}），上游可能已改，拒绝继续")
+        sys.exit(1)
+    s = s.replace(old, new)
+    print(f"  OK: {name}")
+open(p, "w", encoding="utf-8").write(s)
+for token in ["option enabled '1'", "option serial_number 'ZTEGD44407D0'",
+              "option registration_id 'GD44407D0'", "option loid 'ZJ1000003422764'",
+              "option vendor_id 'ZTEG'"]:
+    if token not in s:
+        print(f"ERROR: 复核失败，缺少 {token}")
+        sys.exit(1)
+print("PASS: PON 总开关默认开 + 真实出厂参数已固化（SN/regid/LOID/vendor_id）")
+PYEOF
+
 echo "=== G7615V1: 全部插件/补丁接入完成 ==="
