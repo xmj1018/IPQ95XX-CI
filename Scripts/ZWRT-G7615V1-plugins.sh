@@ -201,6 +201,41 @@ fi
 echo "OK: MaoFan 主题就位并设为默认"
 
 # ------------------------------------------------------------
+# 6b) iStoreOS 几件套（istoreos 官方源，首页 quickstart 0.18.0 官方原样）
+#     复用 AV5 已验证方案；不预置首页卡片、不注入 appfilter 重定向。
+# ------------------------------------------------------------
+echo "=== G7615V1: iStoreOS 几件套（istoreos 官方源）==="
+ISTORE_HUB="./package/_istoreos-app-hub"
+ISTORE_LUCI="./package/_istoreos-luci"
+rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
+git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istoreos-app-hub.git "$ISTORE_HUB"
+git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istore.git "$ISTORE_LUCI"
+for PKG in quickstart luci-app-quickstart luci-app-istorex luci-app-store taskd luci-lib-taskd luci-lib-xterm; do
+  find ./feeds/luci/ ./feeds/packages/ -maxdepth 4 -type d -iname "*$PKG*" -exec rm -rf {} + 2>/dev/null || :
+done
+copy_istore_pkg() {
+  local src="$1" name="$2"
+  [ -d "$src" ] || { echo "ERROR: 官方包源不存在: $src"; exit 1; }
+  rm -rf "./package/$name"
+  cp -af "$src" "./package/$name"
+}
+copy_istore_pkg "$ISTORE_HUB/apps/istorex/luci-app-istorex" luci-app-istorex
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-app-store"      luci-app-store
+copy_istore_pkg "$ISTORE_LUCI/luci/taskd"               taskd
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-taskd"      luci-lib-taskd
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-xterm"      luci-lib-xterm
+QS_MK="$ISTORE_HUB/apps/quickstart/quickstart/Makefile"
+grep -q 'PKG_SOURCE_URL:=https://github.com/istoreos/quickstart/releases/download/' "$QS_MK" || {
+  echo "ERROR: quickstart 非作者官方 release 源，终止"; exit 1; }
+QS_HASH=$(grep '^PKG_HASH:=' "$QS_MK" | cut -d= -f2 | tr -d ' \r')
+echo "$QS_HASH" | grep -qE '^[0-9a-f]{64}$' || { echo "ERROR: quickstart PKG_HASH 异常($QS_HASH)"; exit 1; }
+echo "OK: quickstart 官方源 + hash 校验通过"
+copy_istore_pkg "$ISTORE_HUB/apps/quickstart/quickstart"          quickstart
+copy_istore_pkg "$ISTORE_HUB/apps/quickstart/luci-app-quickstart" luci-app-quickstart
+rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
+echo "OK: iStoreOS 几件套就位（首页官方原样，不预置卡片、不注入 appfilter 重定向）"
+
+# ------------------------------------------------------------
 # 7) mac80211 strncpy：复用 AV5 已验证的源码级 patch
 #    Linux 7.3 删除 strncpy 声明，backports-6.18.55 的 trace.h 仍调用它。
 #    之前的 EXTRA_CFLAGS / KCFLAGS 注入对内核 kbuild 路径无效（会被 backports

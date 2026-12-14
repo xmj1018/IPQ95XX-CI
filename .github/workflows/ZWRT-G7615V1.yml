@@ -29,7 +29,14 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
+          # GitHub Actions 新版 ubuntu-24.04 镜像预置的微软源偶发 403，会让整条 apt-get update 失败。
+          # OpenWrt 构建不依赖该源，先移除再更新（只影响本 job 的 runner，不动系统其它配置）。
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources 2>/dev/null || :
+          sudo sed -i '/packages\.microsoft\.com/d' /etc/apt/sources.list 2>/dev/null || :
+          sudo find /etc/apt/sources.list.d -type f -exec sed -i '/packages\.microsoft\.com/d' {} + 2>/dev/null || :
+          for i in 1 2 3; do
+            sudo apt-get update && break || { echo "apt-get update retry $i/3"; sleep 15; }
+          done
           sudo apt-get install -y --no-install-recommends \
             ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
             bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk \
@@ -98,7 +105,10 @@ jobs:
             PACKAGE_luci-app-honk PACKAGE_honk KERNEL_DEBUG_INFO_BTF \
             PACKAGE_kmod-oaf PACKAGE_appfilter PACKAGE_luci-app-oaf \
             PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
-            PACKAGE_luci-theme-maofan PACKAGE_luci-theme-argon PACKAGE_nlbwmon; do
+            PACKAGE_luci-theme-maofan PACKAGE_luci-theme-argon PACKAGE_nlbwmon \
+            PACKAGE_quickstart PACKAGE_luci-app-quickstart PACKAGE_luci-app-store \
+            PACKAGE_luci-app-istorex PACKAGE_taskd PACKAGE_luci-lib-taskd \
+            PACKAGE_luci-lib-xterm; do
             if grep -q "^CONFIG_${p}=y" .config; then
               echo "  OK  $p"
             else
