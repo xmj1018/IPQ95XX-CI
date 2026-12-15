@@ -1,0 +1,49 @@
+#!/bin/sh /etc/rc.common
+# G7615V1 (ZX279132): 关闭 ZTE WOE 硬件卸载 —— 使用 ZWRT 官方源码自带的 opt-out。
+#
+# 依据：fxfall/ZWRT 官方 commit da1043e706 明确写道，硬件 WOE 开启时会破坏
+#       "2.4G broadcast and 5G management/auth RX/TX"，并新增两个模块参数供关闭：
+#         - mt7915e.zte_woe_en   (mt76 驱动层, 默认 Y)
+#         - npu.wifi_d15_en      (zx279133-wifi 层, 默认 Y, 该提交新增)
+#       两个参数均为 module_param 0644，源码以 READ_ONCE 读取，运行时写 N 即生效。
+#
+# 本机实测根因：WOE 默认开 -> 能搜到但连不上、EAPOL 4-way 握手失败；
+#              两个参数写 N -> 双频正常认证、拿 DHCP。
+# 只写这两个官方开关，不改驱动、不移植第三方校准数据、不打任何补丁。
+# V1 不装 zte-meshd，没有其它进程会回调 set_woe() 改写，故开机写一次即可保持。
+
+START=95
+STOP=10
+
+start() {
+	local woe=/sys/module/mt7915e/parameters/zte_woe_en
+	local d15=/sys/module/npu/parameters/wifi_d15_en
+	local i
+
+	# 等待相关内核模块加载完成（最多 40 秒）；模块未就绪时 sysfs 节点不存在。
+	i=0
+	while [ "$i" -lt 40 ]; do
+		[ -e "$woe" ] && [ -e "$d15" ] && break
+		sleep 1
+		i=$((i + 1))
+	done
+
+	if [ -e "$woe" ]; then
+		echo N > "$woe" 2>/dev/null
+		logger -t zte-woe-off "zte_woe_en=$(cat "$woe" 2>/dev/null)"
+	else
+		logger -t zte-woe-off "WARN: $woe 不存在（mt7915e 未加载？）"
+	fi
+
+	if [ -e "$d15" ]; then
+		echo N > "$d15" 2>/dev/null
+		logger -t zte-woe-off "wifi_d15_en=$(cat "$d15" 2>/dev/null)"
+	else
+		logger -t zte-woe-off "WARN: $d15 不存在（npu 未加载？）"
+	fi
+}
+
+stop() {
+	# 不恢复：卸载/停止时保持 N，避免下次无线起来瞬间WOE又被arm。
+	:
+}

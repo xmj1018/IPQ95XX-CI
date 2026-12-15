@@ -8,8 +8,9 @@
 #     4) MaoFan 主题（huladabang 官方源，4 包 + nlbwmon；左上角名牌 G7615V1）
 #     5) 应用商店 luci-app-store（istoreos 官方源，仅商店，不要 iStoreOS 首页全家桶）
 #     6) 磁盘管理(diskman) + 分区扩容(partexp) + zram：在 .config + workflow feed 注入
-# 无线：移植 CMCC 那份实测能连的 4KiB 静态 eeprom（由 workflow 预置到 files/），
-#       官方 11-mt7916-caldata 检测到文件已存在即跳过，不覆盖；其余 caldata/MAC seed 沿用官方。
+# 无线：完全走官方 zte-wlan-caldata 运行时提取 + 官方 MAC seed，无第三方 eeprom。
+#       连不上根因是 ZTE WOE 硬件卸载吞认证帧，用官方模块参数 zte_woe_en=0 +
+#       wifi_d15_en=0 关闭（由 /etc/init.d/99-zte-woe-off 开机固化，见 workflow）。
 # 保留 V1 机型专属定制：SSID G7615V1-2.4G/5G + 密码、LAN IP 192.168.75.1、
 #       国家码 US、PON 出厂参数、KERNEL_SIZE 12M（非"加的插件"，是 V1 正常工作前提）。
 # 不装 Argon / iStoreOS 首页风格(quickstart/istorex)，不预置首页卡片、不注入 appfilter 重定向。
