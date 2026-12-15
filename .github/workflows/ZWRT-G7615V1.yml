@@ -171,6 +171,33 @@ jobs:
           test -f wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch \
             && echo "OK: strscpy patch 已安装" || { echo "ERROR: patch 安装失败"; exit 1; }
 
+      - name: 移植 CMCC GN28L95 BOSA 校准机制到 ZWRT 原生 PON 栈
+        run: |
+          # CMCC 实机拨号成功靠的是 GN28L95 BOSA 校准资产（内含 ZTE_XGPON1ASY + GN28L95，
+          # 1024B），由 zte-pon-calibrate 经 I2C 0x51 写入 BOSA，TX bias 才从 0 起来。
+          # ZWRT 原生 PON 栈有完整写入逻辑，但校准搜索目录只有 mtd 分区和 /tagparam，
+          # 没有 /lib/firmware/zte，也没有 CMCC 精确文件名 -> 校准永不加载
+          # （对应现象：TX bias=0、PLOAM tx=0、卡 O3）。这里把这套运行时机制移植进来，
+          # 不动任何内核驱动/DTS，无线/网络/插件全部保留 ZWRT 官方。
+          echo "=== G7615V1: 注入 CMCC GN28L95 校准资产到 /lib/firmware/zte ==="
+          CALIB_SRC="files/lib/firmware/zte/BOB_GN28L95_GPON_ZX279132_55.bin"
+          [ -f "$CALIB_SRC" ] || { echo "ERROR: CMCC 校准资产缺失 $CALIB_SRC"; exit 1; }
+          [ "$(stat -c%s "$CALIB_SRC")" = "1024" ] || { echo "ERROR: 校准 bin 大小非 1024B"; exit 1; }
+          CALIB_MD5=$(md5sum "$CALIB_SRC" | cut -d' ' -f1)
+          [ "$CALIB_MD5" = "b9f41d06aa85c1164d8de0d6d9527f8a" ] \
+            || { echo "ERROR: 校准 bin md5 异常($CALIB_MD5)，拒绝编译"; exit 1; }
+          mkdir -p wrt/files/lib/firmware/zte
+          cp -f "$CALIB_SRC" wrt/files/lib/firmware/zte/BOB_GN28L95_GPON_ZX279132_55.bin
+          echo "OK: 校准资产已预置 md5=$CALIB_MD5 -> /lib/firmware/zte/"
+
+          echo "=== G7615V1: 打补丁 zte-pon-calibrate 搜索 /lib/firmware/zte + 精确文件名，OMCC 对齐 0xb0 ==="
+          python3 Scripts/g7615v1-pon-calib-port.py wrt
+          grep -q 'BOB_GN28L95_GPON_ZX279132_55.bin' wrt/package/zte/zte-pon-tools/src/pon_calibrate.c \
+            && grep -q '/lib/firmware/zte' wrt/package/zte/zte-pon-tools/src/pon_calibrate.c \
+            && grep -q "option omcc_version '0xb0'" wrt/package/zte/zte-pon-tools/files/pon.config \
+            || { echo "ERROR: CMCC PON 校准机制补丁未落地"; exit 1; }
+          echo "OK: CMCC GN28L95 BOSA 校准机制已移植（搜索目录+精确文件名+OMCC 0xa2->0xb0）"
+
       - name: Configure
         run: |
           cd wrt
@@ -258,7 +285,7 @@ jobs:
             - **无线修复（实测验证连上）**：两个叠加根因——① 官方 caldata 运行时提取比驱动 probe 晚约3秒导致 eeprom load fail，故预置已验证 4KiB 静态 eeprom 到 /lib/firmware/mediatek/mt7916_eeprom.bin；② ZTE WOE 硬件卸载吞认证帧，且开关只在 probe 时读一次（事后写 sysfs 无效），故通过 /etc/modules.d/ 在模块加载时传官方参数 zte_woe_en=0 + wifi_d15_en=0。已实机验证：完整 EAPOL 四次握手 + AP-STA-CONNECTED + DHCP，双频可连
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON
             - 插件（全）：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题(名牌 G7615V1) / Argon 主题 / iStoreOS 几件套(quickstart/istorex/store) / 磁盘管理(diskman) / 分区扩容(partexp) / zram(zstd 256MB)
-            - **PON 实机拨号参数**：XG-PON SN=SKYWA8D0B641 / regid=A183058946 / vendor=SKYW，WAN=PPPoE on pon0.926(VID926)（来自已实机拨号成功的配置）；保留 ZWRT 全家桶（IPTV / Prism / ZTE SQM 等）
+            - **PON 实机拨号（CMCC 机制移植）**：沿用 ZWRT 官方 zte-pon 栈（不动内核/DTS/无线），把 CMCC 实机拨号成功的关键运行时机制移植进来——① GN28L95 BOSA 校准资产 BOB_GN28L95_GPON_ZX279132_55.bin（内含 ZTE_XGPON1ASY）预置到 /lib/firmware/zte 并让 zte-pon-calibrate 搜索该目录（修 TX bias=0 / PLOAM tx=0 / 卡 O3）；② OMCC 对齐 CMCC 实机值 0xb0。注册参数 SN=SKYWA8D0B641 / regid=A183058946 / vendor=SKYW，WAN=PPPoE on pon0.926(VID926)；保留 ZWRT 全家桶（IPTV / Prism / ZTE SQM 等）
             - 无线国家码 US（放开信道/功率）；主机名/无线名：G7615V1 / G7615V1-2.4G / G7615V1-5G，密码 buzhidao625896
             - 默认 IP：192.168.75.1（DHCP server 官方默认，br-lan vlan_filtering=0）
             - 配置：Config/ZWRT-G7615V1.config；插件：Scripts/ZWRT-G7615V1-plugins.sh
