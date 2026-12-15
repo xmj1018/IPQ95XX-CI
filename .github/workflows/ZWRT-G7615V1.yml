@@ -80,28 +80,54 @@ jobs:
           restore-keys: |
             zwrt-g7615v1-dl-
 
-      - name: 固化官方 WOE opt-out（关闭硬件卸载，修 V1 无线连不上）
+      - name: 修复 V1 无线（静态 eeprom + WOE 在 probe 阶段关闭）
         run: |
-          # 根因（已实机验证）：ZWRT 官方源码默认开启 ZTE WOE 硬件卸载，会把
-          #   2.4G 广播 / 5G 管理帧与认证(EAPOL)帧吞掉 → 能搜到但连不上。
-          # 修复只用官方源码自带的两个模块参数（commit da1043e706 明确提供）：
-          #   mt7915e.zte_woe_en=0  +  npu.wifi_d15_en=0
-          # 不移植任何第三方校准数据、不打任何驱动补丁、不改 DTS。
-          # V1 不装 zte-meshd，无进程回调 set_woe() 改写，开机写一次即可保持。
-          echo "=== G7615V1: 安装官方 WOE opt-out 开机固化脚本 ==="
-          SRC="Scripts/99-zte-woe-off"
-          [ -f "$SRC" ] || { echo "ERROR: WOE 固化脚本缺失 $SRC"; exit 1; }
-          grep -q 'zte_woe_en' "$SRC" && grep -q 'wifi_d15_en' "$SRC" \
-            || { echo "ERROR: WOE 脚本未包含两个官方开关，拒绝编译"; exit 1; }
-          mkdir -p wrt/files/etc/init.d wrt/files/etc/rc.d
-          cp -f "$SRC" wrt/files/etc/init.d/99-zte-woe-off
-          chmod 755 wrt/files/etc/init.d/99-zte-woe-off
-          # 关键：预置开机软链，否则 files/ 里的 init 脚本不会自动运行（OpenWrt 不默认 enable）。
-          ln -sf ../init.d/99-zte-woe-off wrt/files/etc/rc.d/S95zte-woe-off
-          ln -sf ../init.d/99-zte-woe-off wrt/files/etc/rc.d/K10zte-woe-off
-          echo "OK: 官方 WOE opt-out 脚本已安装 → /etc/init.d/99-zte-woe-off + /etc/rc.d/S95 软链"
-          echo "    开机 START=95 将 zte_woe_en / wifi_d15_en 写为 N（官方模块参数，READ_ONCE 即时生效）"
-          echo "    校准数据仍走官方 zte-wlan-caldata 运行时提取，MAC seed 走官方，无第三方数据"
+          # ===== 实机定位的两个叠加根因（2026-12-15 验证连上，完整 EAPOL 握手 + DHCP）=====
+          # 1) eeprom：官方 zte-wlan-caldata 运行时提取比 mt7915e probe 晚约 3 秒，
+          #    驱动加载时读不到 → "eeprom load fail, use default bin" → 校准数据错误。
+          #    必须把已验证 4KiB 静态 eeprom 预置进 /lib/firmware/mediatek/，
+          #    官方 hotplug 的 [ -e "$FIRMWARE" ] && exit 0 会跳过、不覆盖。
+          # 2) WOE：源码 mt7915_zte_woe_init() 中 `if (!zte_woe_en ...) return;`
+          #    只在 probe 时读一次，通过后 ctx->active=true 并 arm 硬件卸载；
+          #    事后写 sysfs 撤不掉已 arm 的卸载（这就是"参数=N 却仍连不上"的原因）。
+          #    必须在模块加载时通过 /etc/modules.d/ 传参，让 probe 阶段就不 arm。
+          # 修复只用官方源码自带模块参数（commit da1043e706）+ 已验证静态 eeprom，
+          # 不打任何驱动补丁、不改 DTS。
+          echo "=== G7615V1: 预置已验证静态 MT7916 eeprom ==="
+          SRC="files/lib/firmware/mediatek/mt7916_eeprom.bin"
+          [ -f "$SRC" ] || { echo "ERROR: 静态 eeprom 缺失 $SRC"; exit 1; }
+          GOT_MD5=$(md5sum "$SRC" | cut -d' ' -f1)
+          [ "$GOT_MD5" = "8724e3d823a2ecbfba18c1535cc16b4c" ] \
+            || { echo "ERROR: eeprom md5 异常($GOT_MD5)，拒绝编译"; exit 1; }
+          [ "$(stat -c%s "$SRC")" = "4096" ] \
+            || { echo "ERROR: eeprom 大小异常(非 4096)，拒绝编译"; exit 1; }
+          mkdir -p wrt/files/lib/firmware/mediatek
+          cp -f "$SRC" wrt/files/lib/firmware/mediatek/mt7916_eeprom.bin
+          echo "OK: 静态 eeprom 已预置 md5=$GOT_MD5 4096B → /lib/firmware/mediatek/mt7916_eeprom.bin"
+
+          echo "=== G7615V1: probe 阶段传官方 WOE opt-out 参数 ==="
+          # /etc/modules.d/ 由 kmodloader 使用（modprobe.d 对本机无效），
+          # 覆盖包默认文件，模块加载瞬间即带 zte_woe_en=0 / wifi_d15_en=0。
+          mkdir -p wrt/files/etc/modules.d
+          echo 'mt7915e zte_woe_en=0' > wrt/files/etc/modules.d/mt7915e
+          echo 'npu vlan_offload=1 wifi_d15_en=0' > wrt/files/etc/modules.d/30-zte-npu
+          grep -q 'zte_woe_en=0' wrt/files/etc/modules.d/mt7915e \
+            && grep -q 'wifi_d15_en=0' wrt/files/etc/modules.d/30-zte-npu \
+            || { echo "ERROR: WOE probe 参数写入失败，拒绝编译"; exit 1; }
+          echo "OK: /etc/modules.d/mt7915e = 'mt7915e zte_woe_en=0'"
+          echo "OK: /etc/modules.d/30-zte-npu = 'npu vlan_offload=1 wifi_d15_en=0'"
+          echo "    → probe 阶段即关闭 WOE，内核将无 'WOE ... armed' 日志"
+
+          # 兜底：保留开机脚本再写一次 N（幂等无害，防止个别启动路径参数被覆盖）
+          SRC2="Scripts/99-zte-woe-off"
+          if [ -f "$SRC2" ]; then
+            mkdir -p wrt/files/etc/init.d wrt/files/etc/rc.d
+            cp -f "$SRC2" wrt/files/etc/init.d/99-zte-woe-off
+            chmod 755 wrt/files/etc/init.d/99-zte-woe-off
+            ln -sf ../init.d/99-zte-woe-off wrt/files/etc/rc.d/S95zte-woe-off
+            ln -sf ../init.d/99-zte-woe-off wrt/files/etc/rc.d/K10zte-woe-off
+            echo "OK: 兜底开机脚本已安装（幂等再写 N）"
+          fi
 
       - name: Apply plugins (honk / OAF / MaoFan / store)
         run: |
@@ -136,11 +162,10 @@ jobs:
       - name: Configure
         run: |
           cd wrt
-          # ---- 无线校准：完全走官方 zte-wlan-caldata 运行时提取 + 官方 WOE opt-out ----
-          # 校准数据不再预置任何第三方文件；MAC seed 走官方（macaddr_base 派生）。
-          # 连不上的根因是 WOE 硬件卸载吞认证帧，已由 /etc/init.d/99-zte-woe-off
-          # 用官方模块参数关闭，与 eeprom 无关。
-          echo "OK: 校准数据走官方 zte-wlan-caldata，WOE 由官方 opt-out 开机脚本关闭"
+          # ---- 无线校准：已验证静态 eeprom（上一 step 预置）+ 官方 WOE probe 传参 ----
+          # eeprom 由 files/ 覆盖进 /lib/firmware/mediatek/，官方 hotplug 检测到即跳过；
+          # MAC seed 仍走官方（macaddr_base 派生）。WOE 由 modules.d 在 probe 阶段关闭。
+          echo "OK: 静态 eeprom 已预置，WOE 由 modules.d 在 probe 阶段关闭"
 
           cp -f "$GITHUB_WORKSPACE/Config/ZWRT-G7615V1.config" .config
           make defconfig
@@ -216,7 +241,7 @@ jobs:
             ### ZTE ZXHN G7615 V1 (ZWRT 官方 next, Wi-Fi + 硬件加速)
             - 基于 fxfall/ZWRT **官方 next 分支**（ImmortalWrt v25.12 + Linux 7.3.8），上游 commit ${{ env.UPSTREAM_COMMIT }}
             - 精简版（对齐 AV5）：官方源码 + 用户点名插件；PCIe/WOE、2.5G(XMAC1/XPCS1 RTL8221B)、PON、MAC seed 全部官方原生
-            - **无线修复（纯官方）**：根因是 ZTE WOE 硬件卸载吞掉管理/认证帧（官方 commit da1043e706 已说明）。用官方自带模块参数 zte_woe_en=0 + wifi_d15_en=0 关闭卸载，开机脚本 /etc/init.d/99-zte-woe-off 固化；已实机验证双频可连、拿到 DHCP。校准数据走官方 zte-wlan-caldata，无任何第三方 eeprom 移植
+            - **无线修复（实测验证连上）**：两个叠加根因——① 官方 caldata 运行时提取比驱动 probe 晚约3秒导致 eeprom load fail，故预置已验证 4KiB 静态 eeprom 到 /lib/firmware/mediatek/mt7916_eeprom.bin；② ZTE WOE 硬件卸载吞认证帧，且开关只在 probe 时读一次（事后写 sysfs 无效），故通过 /etc/modules.d/ 在模块加载时传官方参数 zte_woe_en=0 + wifi_d15_en=0。已实机验证：完整 EAPOL 四次握手 + AP-STA-CONNECTED + DHCP，双频可连
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON
             - 插件：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题(名牌 G7615V1) / luci-app-store 应用商店(仅商店)
             - 小内存优化：zram 压缩内存当 swap；磁盘管理(diskman) + 分区扩容(partexp)
