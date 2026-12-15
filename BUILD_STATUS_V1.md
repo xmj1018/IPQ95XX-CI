@@ -5,7 +5,7 @@
 - 状态：**✅ 成功**
 - 本次尝试：第 1 次（上限 12）
 - 当前 run：`即将触发`
-- 最近更新：2026-12-15 04:19:16
+- 最近更新：2026-12-15 11:26:16
 
 ## 失败与修复历史
 
@@ -14,7 +14,7 @@
 
 ## 固件产物
 
-- `zwrt-zte-zx279133-zte_g7615-initramfs.itb` (48195272 bytes)
+- `zwrt-zte-zx279133-zte_g7615-initramfs.itb` (48203680 bytes)
 - `zwrt-zte-zx279133-zte_g7615-squashfs-sysupgrade.bin` (55122213 bytes)
 
 下载：https://github.com/xmj1018/IPQ95XX-CI/releases
@@ -25,10 +25,7 @@
 
 ```
 
-l/linux-zte_zx279133/linux-7.3.8/modules.builtin"; then echo "NOTICE: module '$mod' is built-in."; elif [ -e $mod ]; then mkdir -p /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha3/lib/modules/7.3.8 ; cp -fpR -L $mod /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha3/lib/modules/7.3.8/ ; else echo "ERROR: module '$mod' is missing." >&2; exit 1; fi; done;
-2026-12-14T05:45:33.3149062Z for mod in /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/crypto/sha512.ko /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/lib/crypto/libsha512.ko; do if grep -q "${mod##/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/}" "/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/modules.builtin"; then echo "NOTICE: module '$mod' is built-in."; elif [ -e $mod ]; then mkdir -p /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha512/lib/modules/7.3.8 ; cp -fpR -L $mod /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha512/lib/modules/7.3.8/ ; else echo "ERROR: module '$mod' is missing." >&2; exit 1; fi; done;
-2026-12-14T05:45:33.4257640Z for mod in /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/crypto/drbg.ko /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/crypto/jitterentropy_rng.ko /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/crypto/rng.ko; do if grep -q "${mod##/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/}" "/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/modules.builtin"; then echo "NOTICE: module '$mod' is built-in."; elif [ -e $mod ]; then mkdir -p /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-rng/lib/modules/7.3.8 ; cp -fpR -L $mod /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-rng/lib/modules/7.3.8/ ; else echo "ERROR: module '$mod' is missing." >&2; exit 1; fi; done;
-2026-12-14T05:45:33.5545812Z for mod in /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/crypto/sha256.ko ; do if grep -q "${mod##/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/}" "/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/modules.builtin"; then echo "NOTICE: module '$mod' is built-in."; elif [ -e $mod ]; then mkdir -p /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha256/lib/modules/7.3.8 ; cp -fpR -L $mod /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha256/lib/modules/7.3.8/ ; else echo "ERROR: module '$mod' is missing." >&2; exit 1; fi; done;
+45812Z for mod in /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/crypto/sha256.ko ; do if grep -q "${mod##/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/}" "/home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/linux-7.3.8/modules.builtin"; then echo "NOTICE: module '$mod' is built-in."; elif [ -e $mod ]; then mkdir -p /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha256/lib/modules/7.3.8 ; cp -fpR -L $mod /home/runner/work/IPQ95XX-CI/IPQ95XX-CI/wrt/build_dir/target-aarch64_cortex-a53_musl/linux-zte_zx279133/packages/ipkg-aarch64_cortex-a53/kmod-crypto-sha256/lib/modules/7.3.8/ ; else echo "ERROR: module '$mod' is missing." >&2; exit 1; fi; done;
 [12-14 14:49:12] MAC80211_STRNCPY: patch valid=True (already installed by workflow)
 [12-14 14:49:12] added strncpy->strscpy source fallback
 [12-14 14:49:18] autofix committed+pushed
@@ -200,6 +197,64 @@ x-a53_musl/linux-zte_zx279133/linux-7.3.8/}" "/home/runner/work/IPQ95XX-CI/IPQ95
 [12-15 04:19:04] using fresh release g7615v1-261214-2017 (created 2026-12-14T18:57:56Z)
 [12-15 04:19:10] downloaded zwrt-zte-zx279133-zte_g7615-initramfs.itb (48195272 bytes)
 [12-15 04:19:16] downloaded zwrt-zte-zx279133-zte_g7615-squashfs-sysupgrade.bin (55122213 bytes)
+[12-15 04:19:20] status pushed: guard: V1 BUILD SUCCESS
+[12-15 04:19:20] BUILD_SUCCESS
+[12-15 04:19:20] FIRMWARE=C:\Users\xmj1018\WorkBuddy\2026-11-24-01-26-46\G7615V1-固件\zwrt-zte-zx279133-zte_g7615-initramfs.itb (48195272 bytes)
+[12-15 04:19:20] FIRMWARE=C:\Users\xmj1018\WorkBuddy\2026-11-24-01-26-46\G7615V1-固件\zwrt-zte-zx279133-zte_g7615-squashfs-sysupgrade.bin (55122213 bytes)
+[12-15 04:19:20] DOWNLOAD=https://github.com/xmj1018/IPQ95XX-CI/releases
+[12-15 10:05:13] === V1 单步守护 ===
+[12-15 10:05:16] run 49443677935 status=in_progress conclusion=None
+[12-15 10:05:16] 编译进行中，本次不改动。
+[12-15 10:10:17] === V1 单步守护 ===
+[12-15 10:10:19] run 49443677935 status=in_progress conclusion=None
+[12-15 10:10:19] 编译进行中，本次不改动。
+[12-15 10:15:19] === V1 单步守护 ===
+[12-15 10:15:21] run 49443677935 status=in_progress conclusion=None
+[12-15 10:15:21] 编译进行中，本次不改动。
+[12-15 10:20:22] === V1 单步守护 ===
+[12-15 10:20:24] run 49443677935 status=in_progress conclusion=None
+[12-15 10:20:24] 编译进行中，本次不改动。
+[12-15 10:25:24] === V1 单步守护 ===
+[12-15 10:25:26] run 49443677935 status=in_progress conclusion=None
+[12-15 10:25:26] 编译进行中，本次不改动。
+[12-15 10:30:27] === V1 单步守护 ===
+[12-15 10:30:29] run 49443677935 status=in_progress conclusion=None
+[12-15 10:30:29] 编译进行中，本次不改动。
+[12-15 10:35:29] === V1 单步守护 ===
+[12-15 10:35:32] run 49443677935 status=in_progress conclusion=None
+[12-15 10:35:32] 编译进行中，本次不改动。
+[12-15 10:40:32] === V1 单步守护 ===
+[12-15 10:40:34] run 49443677935 status=in_progress conclusion=None
+[12-15 10:40:34] 编译进行中，本次不改动。
+[12-15 10:45:34] === V1 单步守护 ===
+[12-15 10:45:36] run 49443677935 status=in_progress conclusion=None
+[12-15 10:45:36] 编译进行中，本次不改动。
+[12-15 10:50:37] === V1 单步守护 ===
+[12-15 10:50:39] run 49443677935 status=in_progress conclusion=None
+[12-15 10:50:39] 编译进行中，本次不改动。
+[12-15 10:55:39] === V1 单步守护 ===
+[12-15 10:55:41] run 49443677935 status=in_progress conclusion=None
+[12-15 10:55:41] 编译进行中，本次不改动。
+[12-15 11:00:41] === V1 单步守护 ===
+[12-15 11:00:44] run 49443677935 status=in_progress conclusion=None
+[12-15 11:00:44] 编译进行中，本次不改动。
+[12-15 11:05:44] === V1 单步守护 ===
+[12-15 11:05:46] run 49443677935 status=in_progress conclusion=None
+[12-15 11:05:46] 编译进行中，本次不改动。
+[12-15 11:10:47] === V1 单步守护 ===
+[12-15 11:10:49] run 49443677935 status=in_progress conclusion=None
+[12-15 11:10:49] 编译进行中，本次不改动。
+[12-15 11:15:49] === V1 单步守护 ===
+[12-15 11:15:51] run 49443677935 status=in_progress conclusion=None
+[12-15 11:15:51] 编译进行中，本次不改动。
+[12-15 11:20:51] === V1 单步守护 ===
+[12-15 11:20:53] run 49443677935 status=in_progress conclusion=None
+[12-15 11:20:53] 编译进行中，本次不改动。
+[12-15 11:25:53] === V1 单步守护 ===
+[12-15 11:25:55] run 49443677935 status=completed conclusion=success
+[12-15 11:25:57] using fresh release g7615v1-261215-0322 (created 2026-12-15T02:03:12Z)
+[12-15 11:26:07] downloaded zwrt-zte-zx279133-zte_g7615-initramfs.itb (48203680 bytes)
+[12-15 11:26:16] downloaded zwrt-zte-zx279133-zte_g7615-squashfs-sysupgrade.bin (55122213 bytes)
 
 ```
 
