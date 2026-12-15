@@ -1,0 +1,32 @@
+#!/bin/sh
+# G7615V1 首次启动固化（用 CMCC 实机拨号成功 + 已验证 zram 参数）
+#   - WAN: XG-PON 业务 VLAN pon0.926 上 PPPoE（实机确认成功）
+#   - zram: zstd 压缩，256MB（本机 512MB RAM 的一半，官方 init 开机自启）
+# 只碰 wan / wan_vlan 与 system 的 zram 项，绝不动 lan/br-lan → DHCP server 不受影响。
+# uci-defaults 只在首次启动/升级后执行一次，用户 LuCI 后续改动不覆盖。
+
+# --- WAN: XG-PON 业务 VLAN 926 上的 PPPoE（来自 CMCC 实机验证的配置）---
+uci -q delete network.wan_vlan
+uci set network.wan_vlan='device'
+uci set network.wan_vlan.name='pon0.926'
+uci set network.wan_vlan.type='8021q'
+uci set network.wan_vlan.ifname='pon0'
+uci set network.wan_vlan.vid='926'
+
+uci -q delete network.wan
+uci set network.wan='interface'
+uci set network.wan.device='pon0.926'
+uci set network.wan.proto='pppoe'
+uci set network.wan.username='15833683228'
+uci set network.wan.password='666888'
+uci set network.wan.norelease='1'
+
+# --- zram: 官方 zram-swap init 读这两个 system 项；zstd 压缩率优于默认 lzo ---
+uci set system.@system[0].zram_comp_algo='zstd'
+uci set system.@system[0].zram_size_mb='256'
+
+uci commit network
+uci commit system
+
+logger -t g7615v1-init "WAN=PPPoE/pon0.926 VID=926 zram=zstd/256MB"
+exit 0

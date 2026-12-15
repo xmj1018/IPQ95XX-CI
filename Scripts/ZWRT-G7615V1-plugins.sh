@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # ============================================================
-# ZWRT G7615 V1 —— 精简版插件接入（对齐 AV5，2026-12-15）
-#   完全按 fxfall/ZWRT next 官方源码编译，只叠加用户点名的插件：
+# ZWRT G7615 V1 —— 全插件版（2026-12-15，用户要求"不精简，全加进去"）
+#   完全按 fxfall/ZWRT next 官方源码编译，叠加全部用户点名插件：
 #     1) 只读校验官方 DTS 已原生启用 PCIe/WOE（不修改源码）
 #     2) honk（eBPF 透明代理，作者 kenzok8 官方源）+ 内核 BTF（在 .config）
 #     3) OAF（destan19 官方源 + Linux7.3/GCC14 编译补丁）
 #     4) MaoFan 主题（huladabang 官方源，4 包 + nlbwmon；左上角名牌 G7615V1）
-#     5) 应用商店 luci-app-store（istoreos 官方源，仅商店，不要 iStoreOS 首页全家桶）
+#     5) iStoreOS 几件套（istoreos 官方源：quickstart/istorex/store/taskd）
 #     6) 磁盘管理(diskman) + 分区扩容(partexp) + zram：在 .config + workflow feed 注入
+#     7) Argon 官方主题（jerrykuku master，与 MaoFan 并存）
 # 无线（实测连上，2026-12-15）：预置已验证 4KiB 静态 eeprom 到 /lib/firmware/mediatek/
 #       （官方 caldata 运行时提取比 probe 晚约3秒会 load fail），MAC seed 走官方；
 #       ZTE WOE 硬件卸载吞认证帧且开关只在 probe 时读一次，故通过 /etc/modules.d/
 #       在模块加载时传官方参数 zte_woe_en=0 + wifi_d15_en=0（见 workflow，非事后写 sysfs）。
 # 保留 V1 机型专属定制：SSID G7615V1-2.4G/5G + 密码、LAN IP 192.168.75.1、
 #       国家码 US、PON 出厂参数、KERNEL_SIZE 12M（非"加的插件"，是 V1 正常工作前提）。
-# 不装 Argon / iStoreOS 首页风格(quickstart/istorex)，不预置首页卡片、不注入 appfilter 重定向。
+# 全插件：Argon + iStoreOS 首页(quickstart/istorex) 全部恢复；不预置首页卡片、不注入 appfilter 重定向。
+# WAN PPPoE/VID926 + zram(zstd/256MB) 由 files/etc/uci-defaults/zz-g7615v1-wan-zram 固化（workflow 注入）。
 # 加速驱动（NPU/AES/BTTL SEC/SQM/PON/无线卸载）随 ZWRT 源码默认 + .config 显式选中。
 # 用法：ZWRT-G7615V1-plugins.sh <ZWRT源码目录>
 # ============================================================
@@ -201,24 +203,40 @@ fi
 echo "OK: MaoFan 主题就位并设为默认"
 
 # ------------------------------------------------------------
-# 6b) 应用商店 luci-app-store（istoreos 官方源，仅商店，不要 iStoreOS 首页全家桶）
-#     对齐 AV5 已验证方案；不克隆 istoreos-app-hub、不注入 quickstart/istorex。
+# 6b) iStoreOS 几件套（istoreos 官方源，首页 quickstart 官方原样）
+#     用户要求"全插件、不精简"：恢复 quickstart / istorex / store 全套。
+#     不预置首页卡片、不注入 appfilter 重定向（沿用作者官方原样）。
 # ------------------------------------------------------------
-echo "=== G7615V1: 应用商店 luci-app-store（istoreos 官方源，仅商店）==="
+echo "=== G7615V1: iStoreOS 几件套（istoreos 官方源）==="
+ISTORE_HUB="./package/_istoreos-app-hub"
 ISTORE_LUCI="./package/_istoreos-luci"
-rm -rf "$ISTORE_LUCI"
-git clone --depth 1 --single-branch --branch main https://github.com/istoreos/istore.git "$ISTORE_LUCI"
-for PKG in luci-app-store luci-lib-taskd taskd luci-lib-xterm; do
-  [ -d "$ISTORE_LUCI/luci/$PKG" ] || { echo "ERROR: istoreos 官方源缺包 $PKG"; exit 1; }
+rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
+git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istoreos-app-hub.git "$ISTORE_HUB"
+git clone --depth=1 --single-branch --branch main https://github.com/istoreos/istore.git "$ISTORE_LUCI"
+for PKG in quickstart luci-app-quickstart luci-app-istorex luci-app-store taskd luci-lib-taskd luci-lib-xterm; do
   find ./feeds/luci/ ./feeds/packages/ -maxdepth 4 -type d -iname "*$PKG*" -exec rm -rf {} + 2>/dev/null || :
-  rm -rf "./package/$PKG"
-  cp -af "$ISTORE_LUCI/luci/$PKG" "./package/$PKG"
 done
-grep -q 'luci-lib-taskd' "$ISTORE_LUCI/luci/luci-app-store/Makefile" \
-  && echo "OK: luci-app-store 官方源依赖链确认" \
-  || { echo "ERROR: luci-app-store Makefile 异常"; exit 1; }
-rm -rf "$ISTORE_LUCI"
-echo "OK: 应用商店就位（仅 store，无 iStoreOS 首页/quickstart/istorex）"
+copy_istore_pkg() {
+  local src="$1" name="$2"
+  [ -d "$src" ] || { echo "ERROR: 官方包源不存在: $src"; exit 1; }
+  rm -rf "./package/$name"
+  cp -af "$src" "./package/$name"
+}
+copy_istore_pkg "$ISTORE_HUB/apps/istorex/luci-app-istorex" luci-app-istorex
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-app-store"      luci-app-store
+copy_istore_pkg "$ISTORE_LUCI/luci/taskd"               taskd
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-taskd"      luci-lib-taskd
+copy_istore_pkg "$ISTORE_LUCI/luci/luci-lib-xterm"      luci-lib-xterm
+QS_MK="$ISTORE_HUB/apps/quickstart/quickstart/Makefile"
+grep -q 'PKG_SOURCE_URL:=https://github.com/istoreos/quickstart/releases/download/' "$QS_MK" || {
+  echo "ERROR: quickstart 非作者官方 release 源，终止"; exit 1; }
+QS_HASH=$(grep '^PKG_HASH:=' "$QS_MK" | cut -d= -f2 | tr -d ' \r')
+echo "$QS_HASH" | grep -qE '^[0-9a-f]{64}$' || { echo "ERROR: quickstart PKG_HASH 异常($QS_HASH)"; exit 1; }
+echo "OK: quickstart 官方源 + hash 校验通过"
+copy_istore_pkg "$ISTORE_HUB/apps/quickstart/quickstart"          quickstart
+copy_istore_pkg "$ISTORE_HUB/apps/quickstart/luci-app-quickstart" luci-app-quickstart
+rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
+echo "OK: iStoreOS 几件套就位（首页官方原样，不预置卡片、不注入 appfilter 重定向）"
 
 # ------------------------------------------------------------
 # 7) mac80211 strncpy：复用 AV5 已验证的源码级 patch
@@ -299,9 +317,42 @@ print("PASS: 出厂 SSID/加密/密码已固化（G7615V1-2.4G / G7615V1-5G）")
 PYEOF
 
 # ------------------------------------------------------------
-# 10) 精简版：不装 Argon 主题（对齐 AV5，只用 MaoFan）
+# 10) Argon 官方主题（jerrykuku master 3.2.0）+ 选中项黑字 bug 修复
+#     与 MaoFan 并存（MaoFan 默认，Argon 可在 LuCI 切换）。左上角品牌名取
+#     系统 hostname=G7615V1（Argon header.ut 直接读 ubus board hostname），
+#     天然一致，无需改主题源码。
 # ------------------------------------------------------------
-echo "OK: 精简版不装 Argon 主题（对齐 AV5）"
+echo "=== G7615V1: Argon 官方主题（jerrykuku master）+ 黑字 bug 修复 ==="
+rm -f package/feeds/luci/luci-theme-argon
+rm -rf package/luci-theme-argon
+git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
+grep -q '^PKG_VERSION:=3.2.0' package/luci-theme-argon/Makefile && echo "OK: Argon 3.2.0" || echo "WARN: Argon 非 3.2.0（更新版本），继续"
+for PKG in luci-app-argon-config luci-i18n-argon-config-zh-cn luci-i18n-argon-config-en; do
+  rm -rf "package/feeds/luci/$PKG" 2>/dev/null || :
+  find ./feeds/ -maxdepth 4 -type d -name "$PKG" -exec rm -rf {} + 2>/dev/null || :
+done
+ARGON_CSS="package/luci-theme-argon/htdocs/luci-static/argon/css/base.css"
+if [ -f "$ARGON_CSS" ] && ! grep -q "Argon selected white text" "$ARGON_CSS"; then
+  cat >> "$ARGON_CSS" <<'ARGON_WHITE_TEXT_EOF'
+
+/* Argon selected white text (fix black-on-primary bug) */
+:root {
+  --light-on-primary: #ffffff !important;
+  --accent-text: #ffffff !important;
+}
+.main-left .nav > li > :is(a, button):first-child.active,
+.main-left .nav > li > :is(a, button):first-child.active::after,
+.main-left .nav > li > :is(a, button):first-child.active .menu-icon,
+.main-left .nav > li > :is(a, button):first-child:hover,
+.main-left .nav > li > :is(a, button):first-child:hover::after,
+.main-left .nav > li > :is(a, button):first-child:hover .menu-icon {
+  color: #ffffff !important;
+}
+ARGON_WHITE_TEXT_EOF
+  echo "OK: Argon base.css 已追加选中项白字覆盖（黑字 bug 已修）"
+else
+  echo "OK: Argon 白字覆盖已存在或文件缺失，跳过"
+fi
 
 # ------------------------------------------------------------
 # 11) G7615V1: 出厂 LAN IP 固定为 192.168.75.1（用户指定）
@@ -323,13 +374,15 @@ grep -q 'network.lan.ipaddr=192.168.75.1' "$ONU_NET" \
   || { echo "ERROR: LAN IP 替换失败"; exit 1; }
 
 # ------------------------------------------------------------
-# 12) G7615V1: PON 光模块总开关默认开 + 本机出厂参数固化
+# 12) G7615V1: PON 光模块总开关默认开 + 实机拨号成功参数固化
 #     上游 #223 (78e5fc4) 把 pon.main.enabled 默认改成 0（安全默认），
-#     需显式打开才能点亮激光、启动 zte-pond。同时把本机光模块真实出厂
-#     参数 (SN/regid/LOID/vendor_id) 固化进 /etc/config/pon，即使
-#     parameter tags 分区异常也能注册上线（用户 LuCI 改动仍保留）。
+#     需显式打开才能点亮激光、启动 zte-pond。同时把运营商下发、已在 CMCC
+#     实机 PPPoE 拨号成功的 XG-PON 注册参数固化进 /etc/config/pon：
+#       SN=SKYWA8D0B641  regid/PLOAM=A183058946  vendor=SKYW
+#     （注意：不是 mtd2 里的出厂 SN ZTEGD44407D0——那是设备序列号，
+#      运营商实际认证用的是下面这套，两者不同，填错就注册不上。）
 #     官方 next 的 PON 光口驱动/校准/OMCI 全部沿用，无任何第三方固件代码。
-echo "=== G7615V1: PON 总开关默认开 + 真实出厂参数固化 ==="
+echo "=== G7615V1: PON 总开关默认开 + 实机拨号参数固化 ==="
 PON_CFG="package/zte/zte-pon-tools/files/pon.config"
 [ -f "$PON_CFG" ] || { echo "ERROR: 未找到 $PON_CFG（上游结构变了，需人工复核）"; exit 1; }
 python3 - "$PON_CFG" <<'PYEOF'
@@ -338,10 +391,13 @@ p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
 rules = [
     ("PON总开关 0->1", "option enabled '0'", "option enabled '1'", 1),
-    ("SN", "option serial_number ''", "option serial_number 'ZTEGD44407D0'", 1),
-    ("regid", "option registration_id ''", "option registration_id 'GD44407D0'", 1),
-    ("LOID", "option loid ''", "option loid 'ZJ1000003422764'", 1),
-    ("vendor_id", "option vendor_id ''", "option vendor_id 'ZTEG'", 1),
+    ("SN", "option serial_number ''", "option serial_number 'SKYWA8D0B641'", 1),
+    ("regid/PLOAM", "option registration_id ''", "option registration_id 'A183058946'", 1),
+    ("LOID", "option loid ''", "option loid 'A183058946'", 1),
+    ("loid_password", "option loid_password ''", "option loid_password 'A183058946'", 1),
+    ("vendor_id", "option vendor_id ''", "option vendor_id 'SKYW'", 1),
+    ("equipment_id", "option equipment_id ''", "option equipment_id 'G7615V1'", 1),
+    ("omcc_version", "option omcc_version ''", "option omcc_version '0xa2'", 1),
 ]
 for name, old, new, want in rules:
     got = s.count(old)
@@ -351,13 +407,14 @@ for name, old, new, want in rules:
     s = s.replace(old, new)
     print(f"  OK: {name}")
 open(p, "w", encoding="utf-8").write(s)
-for token in ["option enabled '1'", "option serial_number 'ZTEGD44407D0'",
-              "option registration_id 'GD44407D0'", "option loid 'ZJ1000003422764'",
-              "option vendor_id 'ZTEG'"]:
+for token in ["option enabled '1'", "option serial_number 'SKYWA8D0B641'",
+              "option registration_id 'A183058946'", "option loid 'A183058946'",
+              "option loid_password 'A183058946'", "option vendor_id 'SKYW'",
+              "option equipment_id 'G7615V1'", "option omcc_version '0xa2'"]:
     if token not in s:
         print(f"ERROR: 复核失败，缺少 {token}")
         sys.exit(1)
-print("PASS: PON 总开关默认开 + 真实出厂参数已固化（SN/regid/LOID/vendor_id）")
+print("PASS: PON 总开关默认开 + 实机拨号参数已固化（SN/regid/LOID/vendor/equipment/omcc）")
 PYEOF
 
 echo "=== G7615V1: kernel 镜像上限 8M -> 12M（BTF内核9.89M超8M，U-Boot全空间槽为12M）==="

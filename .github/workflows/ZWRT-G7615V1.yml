@@ -118,6 +118,17 @@ jobs:
           echo "OK: /etc/modules.d/30-zte-npu = 'npu vlan_offload=1 wifi_d15_en=0'"
           echo "    → probe 阶段即关闭 WOE，内核将无 'WOE ... armed' 日志"
 
+          echo "=== G7615V1: 注入 WAN PPPoE/VID926 + zram(zstd/256MB) uci-defaults ==="
+          UDEF="files/etc/uci-defaults/zz-g7615v1-wan-zram"
+          [ -f "$UDEF" ] || { echo "ERROR: WAN/zram uci-defaults 缺失 $UDEF"; exit 1; }
+          mkdir -p wrt/files/etc/uci-defaults
+          cp -f "$UDEF" wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram
+          chmod 755 wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram
+          grep -q "pon0.926" wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram \
+            && grep -q "zram_comp_algo='zstd'" wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram \
+            || { echo "ERROR: WAN/zram 配置注入失败"; exit 1; }
+          echo "OK: 开机固化 WAN=PPPoE/pon0.926(VID926) + zram=zstd/256MB"
+
           # 兜底：保留开机脚本再写一次 N（幂等无害，防止个别启动路径参数被覆盖）
           SRC2="Scripts/99-zte-woe-off"
           if [ -f "$SRC2" ]; then
@@ -133,17 +144,18 @@ jobs:
         run: |
           bash Scripts/ZWRT-G7615V1-plugins.sh "$GITHUB_WORKSPACE/wrt"
 
-          # ---- G7615V1: PON 落地硬校验（总开关默认开 + 真实出厂参数）----
+          # ---- G7615V1: PON 落地硬校验（总开关默认开 + CMCC 实机拨号参数）----
           # 上游 #223 把 pon.main.enabled 默认关，刷上即"PON 口识别不了"。
           # plugins.sh 已改模板，这里二次确认，缺一即中止，杜绝废包。
-          echo "=== G7615V1: 校验 PON 出厂配置已落地 ==="
-          for tok in "option enabled '1'" "option serial_number 'ZTEGD44407D0'" \
-                     "option registration_id 'GD44407D0'" "option loid 'ZJ1000003422764'" \
-                     "option vendor_id 'ZTEG'"; do
+          echo "=== G7615V1: 校验 PON 实机拨号配置已落地 ==="
+          for tok in "option enabled '1'" "option serial_number 'SKYWA8D0B641'" \
+                     "option registration_id 'A183058946'" "option loid 'A183058946'" \
+                     "option loid_password 'A183058946'" "option vendor_id 'SKYW'" \
+                     "option equipment_id 'G7615V1'" "option omcc_version '0xa2'"; do
             grep -qF "$tok" wrt/package/zte/zte-pon-tools/files/pon.config \
-              || { echo "ERROR: PON 出厂配置缺失 [$tok]，终止"; exit 1; }
+              || { echo "ERROR: PON 实机配置缺失 [$tok]，终止"; exit 1; }
           done
-          echo "OK: PON 总开关默认开 + 真实出厂参数(SN/regid/LOID/vendor_id)已落地"
+          echo "OK: PON 总开关默认开 + 实机拨号参数(SN/regid/LOID/vendor/equipment/omcc)已落地"
 
           # ---- 复用 AV5 已验证的 strscpy 源码级 patch（Linux 7.3 删了 strncpy 声明）----
           # 之前 V1 用 sed 往解压后的 trace.h 头部插入 include，对内核 kbuild 路径无效
@@ -181,6 +193,8 @@ jobs:
             PACKAGE_kmod-oaf PACKAGE_appfilter PACKAGE_luci-app-oaf \
             PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
             PACKAGE_luci-theme-maofan PACKAGE_nlbwmon \
+            PACKAGE_luci-theme-argon \
+            PACKAGE_quickstart PACKAGE_luci-app-quickstart PACKAGE_luci-app-istorex \
             PACKAGE_luci-app-store PACKAGE_taskd PACKAGE_luci-lib-taskd \
             PACKAGE_luci-lib-xterm \
             PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp \
@@ -240,12 +254,11 @@ jobs:
           body: |
             ### ZTE ZXHN G7615 V1 (ZWRT 官方 next, Wi-Fi + 硬件加速)
             - 基于 fxfall/ZWRT **官方 next 分支**（ImmortalWrt v25.12 + Linux 7.3.8），上游 commit ${{ env.UPSTREAM_COMMIT }}
-            - 精简版（对齐 AV5）：官方源码 + 用户点名插件；PCIe/WOE、2.5G(XMAC1/XPCS1 RTL8221B)、PON、MAC seed 全部官方原生
+            - 全插件版（用户要求"不精简，全加"）：官方源码 + 全部点名插件；PCIe/WOE、2.5G(XMAC1/XPCS1 RTL8221B)、PON、MAC seed 全部官方原生
             - **无线修复（实测验证连上）**：两个叠加根因——① 官方 caldata 运行时提取比驱动 probe 晚约3秒导致 eeprom load fail，故预置已验证 4KiB 静态 eeprom 到 /lib/firmware/mediatek/mt7916_eeprom.bin；② ZTE WOE 硬件卸载吞认证帧，且开关只在 probe 时读一次（事后写 sysfs 无效），故通过 /etc/modules.d/ 在模块加载时传官方参数 zte_woe_en=0 + wifi_d15_en=0。已实机验证：完整 EAPOL 四次握手 + AP-STA-CONNECTED + DHCP，双频可连
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON
-            - 插件：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题(名牌 G7615V1) / luci-app-store 应用商店(仅商店)
-            - 小内存优化：zram 压缩内存当 swap；磁盘管理(diskman) + 分区扩容(partexp)
-            - 不装 Argon / iStoreOS 首页风格，保留 ZWRT 全家桶（PON / IPTV / Prism / ZTE SQM 等）
+            - 插件（全）：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题(名牌 G7615V1) / Argon 主题 / iStoreOS 几件套(quickstart/istorex/store) / 磁盘管理(diskman) / 分区扩容(partexp) / zram(zstd 256MB)
+            - **PON 实机拨号参数**：XG-PON SN=SKYWA8D0B641 / regid=A183058946 / vendor=SKYW，WAN=PPPoE on pon0.926(VID926)（来自已实机拨号成功的配置）；保留 ZWRT 全家桶（IPTV / Prism / ZTE SQM 等）
             - 无线国家码 US（放开信道/功率）；主机名/无线名：G7615V1 / G7615V1-2.4G / G7615V1-5G，密码 buzhidao625896
             - 默认 IP：192.168.75.1（DHCP server 官方默认，br-lan vlan_filtering=0）
             - 配置：Config/ZWRT-G7615V1.config；插件：Scripts/ZWRT-G7615V1-plugins.sh
