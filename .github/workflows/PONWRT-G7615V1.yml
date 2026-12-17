@@ -174,6 +174,10 @@ jobs:
           {
             echo "CONFIG_TARGET_${TARGET}=y"
             echo "CONFIG_TARGET_${TARGET}_generic=y"
+            # device 符号名随 OpenWrt 版本有两种：老式 CONFIG_TARGET_<t>_<sub>_DEVICE_<dev>，
+            # 新式 CONFIG_TARGET_DEVICE_<t>_<sub>_DEVICE_<dev>。两种都写入，Kconfig 自动忽略
+            # 它不认识的那种；defconfig 会把真实生效的那种留在 .config。
+            echo "CONFIG_TARGET_${TARGET}_generic_DEVICE_${DEV}=y"
             echo "CONFIG_TARGET_DEVICE_${TARGET}_generic_DEVICE_${DEV}=y"
             echo "# in-tree 官方 xPON 驱动"
             echo "CONFIG_PACKAGE_kmod-${KPON}=y"
@@ -204,7 +208,9 @@ jobs:
           # ---- 硬校验：PON 栈 + 全插件必须生效 ----
           assert_cfg() { grep -q "^$1$" .config || { echo "MISSING CONFIG: $1"; grep "${1%%=*}" .config | head -10; exit 1; }; }
           echo "=== 硬校验 ==="
-          assert_cfg "CONFIG_TARGET_DEVICE_${TARGET}_generic_DEVICE_${DEV}=y"
+          # device 符号名新老两种皆可，grep 到任一种被选中即通过（Kconfig 只会保留真实那种）
+          grep -qE "^CONFIG_TARGET(_DEVICE)?_${TARGET}_generic_DEVICE_${DEV}=y$" .config || \
+            { echo "MISSING CONFIG: device ${DEV} 未选中"; grep -i "${DEV}" .config | head -10; exit 1; }
           assert_cfg "CONFIG_PACKAGE_kmod-${KPON}=y"
           assert_cfg "CONFIG_PACKAGE_airoha-ponctl=y"
           assert_cfg "CONFIG_PACKAGE_airoha-pond=y"
