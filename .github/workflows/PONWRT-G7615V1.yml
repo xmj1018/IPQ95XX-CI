@@ -16,13 +16,13 @@ on:
   workflow_dispatch:
     inputs:
       source_repo:
-        description: '基座源码仓库 owner/repo（能拨号那套 OpenWrt 6.18 fork）'
+        description: '基座源码仓库 owner/repo（czghzh 的能拨号 OpenWrt 6.18 源码）'
         required: true
-        default: 'openwrt/openwrt'
+        default: 'czghzh/openwrt'
       source_ref:
-        description: '基座分支/commit（留空用仓库默认分支）'
+        description: '基座分支/commit（留空用仓库默认分支 main）'
         required: false
-        default: ''
+        default: '25b6adf65a'
       release_tag:
         description: 'Release tag（留空自动生成 ponwrt-g7615v1-YYMMDD-HHMM）'
         required: false
@@ -91,6 +91,17 @@ jobs:
           echo "=== 基线信息 ==="
           cat wrt/package/base-files/files/etc/openwrt_release 2>/dev/null | head -20 || true
           grep -m1 '^LINUX_VERSION' wrt/include/kernel-version.mk 2>/dev/null || true
+
+      - name: Inject G7615V1 board support (DTS/device/网络/校准件)
+        working-directory: wrt
+        run: |
+          echo "=== 注入 G7615V1 板级文件到 czghzh/openwrt 基座 ==="
+          bash ../builder/Scripts/g7615v1-board-port.sh .
+          echo "=== 验证注入结果 ==="
+          grep -q 'define Device/zte_g7615' target/linux/zx279131/image/generic.mk
+          grep -q 'zte,g7615' target/linux/zx279131/base-files/etc/board.d/02_network
+          ls -la target/linux/zx279131/base-files/lib/firmware/zte/
+          echo "PASS: G7615V1 板级文件已注入"
 
       - name: Probe target/device/PON driver (写 config 头)
         working-directory: wrt
@@ -165,6 +176,24 @@ jobs:
           } > ../config.head
           cat ../config.head ../builder/Config/PONWRT-G7615V1.config > .config
 
+          # ---- 合并基座自带的 BTF/BPF-LSM diffconfig（honk/DAED eBPF 硬前提）----
+          if [ -f custom-kit/configs/btf-daed.diffconfig ]; then
+            echo "=== 合并 custom-kit BTF diffconfig ==="
+            cat custom-kit/configs/btf-daed.diffconfig >> .config
+            # 内核级 BTF/LSM 符号：追加到目标 config-6.18（若尚未开启）
+            KCFG="target/linux/${TARGET}/config-6.18"
+            if [ -f "$KCFG" ] && [ -f custom-kit/configs/kernel-btf-lsm.config ]; then
+              while IFS= read -r line; do
+                case "$line" in ''|'#'*) continue;; esac
+                key="${line%%=*}"
+                grep -q "^${key}=" "$KCFG" || echo "$line" >> "$KCFG"
+              done < custom-kit/configs/kernel-btf-lsm.config
+              echo "  内核级 BTF/LSM 符号已补入 $KCFG"
+            fi
+          else
+            echo "WARN: 基座无 custom-kit BTF diffconfig，honk 可能因缺 BTF 失败"
+          fi
+
           echo "=== config 头 ==="; cat ../config.head
           make defconfig
 
@@ -176,7 +205,10 @@ jobs:
           assert_cfg "CONFIG_PACKAGE_airoha-ponctl=y"
           assert_cfg "CONFIG_PACKAGE_airoha-pond=y"
           assert_cfg "CONFIG_PACKAGE_luci-app-pon=y"
-          assert_cfg "CONFIG_DEBUG_INFO_BTF=y"
+          # BTF: OpenWrt 顶层符号是 CONFIG_KERNEL_DEBUG_INFO_BTF（兼容旧名）
+          grep -q '^CONFIG_KERNEL_DEBUG_INFO_BTF=y$' .config || \
+            grep -q '^CONFIG_DEBUG_INFO_BTF=y$' .config || \
+            { echo "MISSING CONFIG: KERNEL_DEBUG_INFO_BTF (honk eBPF 前提)"; exit 1; }
           for p in honk luci-app-honk open-app-filter luci-app-oaf \
                    maofan-data maofan-stun luci-app-maofan luci-theme-maofan \
                    quickstart luci-app-quickstart luci-app-istorex luci-app-store \
