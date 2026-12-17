@@ -111,6 +111,13 @@ jobs:
           # g7615 块内不得设 KERNEL_IN_UBI（基座 F7610 设备的设置与我们无关）
           ! awk '/define Device\/zte_g7615/{f=1} f&&/KERNEL_IN_UBI *:=/{bad=1} /endef/&&f{exit bad?1:0}' target/linux/zx279131/image/generic.mk
           grep -q 'CI_UBIPART="ubi"' target/linux/zx279131/base-files/lib/upgrade/platform.sh
+          # 防变砖升级：自定义路径必须先重建 UBI、最后写 kernel；kernel 40MiB / ubi 193MiB
+          grep -q 'zte_g7615_do_upgrade()' target/linux/zx279131/base-files/lib/upgrade/platform.sh
+          grep -q 'ZTE_G7615_KERNEL_SIZE=41943040' target/linux/zx279131/base-files/lib/upgrade/platform.sh
+          grep -q 'nand_detach_ubi "ubi"' target/linux/zx279131/base-files/lib/upgrade/platform.sh
+          ! grep -q 'CI_SKIP_KERNEL_MTD' target/linux/zx279131/base-files/lib/upgrade/platform.sh
+          ! grep -q 'CI_ROOTPART="ubi"' target/linux/zx279131/base-files/lib/upgrade/platform.sh
+          awk '/zte_g7615_do_upgrade\(\)/{f=1} f&&/ubiformat/{u=NR} f&&/mtd write.*kernel/{k=NR} END{exit (u&&k&&u<k)?0:1}' target/linux/zx279131/base-files/lib/upgrade/platform.sh
           test -s target/linux/zx279131/base-files/lib/firmware/mediatek/mt7916_eeprom.bin
           ls -la target/linux/zx279131/base-files/lib/firmware/zte/
           echo "PASS: G7615V1 不死 U-Boot 布局 + 运行时修复已注入"

@@ -8,8 +8,9 @@
 注入项（全部来自已验证的 PERFECT-v3 修复）：
   1) 4096B MT7916 eeprom 落到 target/.../lib/firmware/mediatek/
      （与 files/lib/firmware/mediatek/ 的同名文件一致，双保险）
-  2) platform.sh: CI_UBIPART="kernel2" -> "ubi"，删除 CI_SKIP_KERNEL_MTD=1
-     （网页 sysupgrade 写入正确的 kernel/ubi 分区）
+  2) platform.sh: 整体替换为防变砖升级逻辑（kernel/ubi 布局）
+     - 借鉴 ZWRT commit 88af74b：校验->解出FIT->重建UBI->写rootfs->恢复配置->最后写kernel
+     - 避免标准 nand_upgrade_tar 先擦 kernel 导致 UBI 重建失败时变砖(无限重启)
   3) 11-mt76-caldata: 给 board_name case 增加 zte,g7615 分支，从内嵌 eeprom
      恢复并在 probe 前校验，避免空 wlan 分区导致 probe -12 / 无无线菜单
   4) etc/config/wireless 预置 2.4G+5G（LuCI 无线菜单恒在）
@@ -91,6 +92,202 @@ CALDATA_G7615 = r'''zte,g7615)
 	;;
 '''
 
+# ---------------------------------------------------------------------------
+# G7615V1 sysupgrade platform.sh —— 防变砖升级逻辑
+#
+# 根因（已对照 czghzh/openwrt@25b6adf65a 的 nand.sh 逐行确认）：
+#   nand_upgrade_tar() 在 line 343-344 先把 kernel MTD 首 eraseblock 清零
+#   （invalidate），再在 line 351 调 nand_upgrade_prepare_ubi() 重建 UBI。
+#   若重建 UBI 失败（如 switch_to_ramfs 后 squashfs root 的 ubiblock 仍被占用），
+#   nand_do_upgrade_failed() 会带着已被擦掉头的 kernel 重启 -> no_valid_kernel
+#   -> 卡 U-Boot / 无限重启。这正是用户刷 CI 包反复遇到的问题类别。
+#
+# 修复（借鉴 ZWRT commit 88af74b，适配我们的布局）：
+#   kernel 40 MiB 裸 FIT @ 0x1700000 (mtd "kernel")
+#   ubi    193 MiB UBI     @ 0x3f00000 (mtd "ubi", volumes rootfs/rootfs_data)
+#   两分区不重叠，故升级顺序改为：校验/解出 FIT -> detach UBI -> 重建卷 ->
+#   写 rootfs -> 恢复配置 -> 最后写 kernel。任何前序失败都保留旧 kernel 可启动。
+# ---------------------------------------------------------------------------
+PLATFORM_SH = r'''# SPDX-License-Identifier: GPL-2.0-only
+# G7615V1 (ZX279132) sysupgrade for non-dead U-Boot kernel+ubi layout.
+#   kernel = 40 MiB raw FIT @ 0x1700000 (mtd "kernel")
+#   ubi    = 193 MiB UBI    @ 0x3f00000 (mtd "ubi", rootfs/rootfs_data volumes)
+# Rebuild UBI first and write the FIT kernel LAST, so a failed UBI rebuild
+# never leaves a zeroed kernel header (no_valid_kernel -> recovery loop).
+
+RAMFS_COPY_BIN='nandwrite flash_erase mtd ubiattach ubidetach ubiformat ubimkvol ubirmvol ubiupdatevol ubiblock hexdump'
+
+REQUIRE_IMAGE_METADATA=1
+
+CI_UBIPART="ubi"
+CI_KERNPART="kernel"
+CI_ROOTPART="rootfs"
+
+ZTE_G7615_KERNEL_SIZE=41943040
+ZTE_G7615_UBI_SIZE=202375168
+
+zte_g7615_board_dir() {
+	local img="$1" cmd
+	cmd="$(identify_if_gzip "$img")cat"
+	$cmd < "$img" | tar tf - 2>/dev/null | grep -m 1 '^sysupgrade-.*/$' | sed 's:/$::'
+}
+
+zte_g7615_check_image() {
+	local img="$1" cmd board_dir kmtd umtd ksz klen rlen rtype
+
+	kmtd="$(find_mtd_index kernel)"
+	umtd="$(find_mtd_index ubi)"
+	[ -n "$kmtd" ] && [ -n "$umtd" ] || {
+		v "G7615 kernel/ubi MTD partitions not found"
+		return 1
+	}
+	ksz="$(cat "/sys/class/mtd/mtd${kmtd}/size" 2>/dev/null)"
+	[ "$ksz" = "$ZTE_G7615_KERNEL_SIZE" ] || {
+		v "G7615 unexpected kernel partition size (${ksz:-none}); wrong image/device?"
+		return 1
+	}
+
+	cmd="$(identify_if_gzip "$img")cat"
+	nand_verify_tar_file "$img" "$cmd" || return 1
+
+	board_dir="$(zte_g7615_board_dir "$img")"
+	[ -n "$board_dir" ] || {
+		v "G7615 sysupgrade tar is missing the board directory"
+		return 1
+	}
+
+	klen="$( ($cmd < "$img" | tar xOf - "$board_dir/kernel" | wc -c) 2>/dev/null )"
+	[ -n "$klen" ] && [ "$klen" -gt 0 ] && [ "$klen" -le "$ksz" ] || {
+		v "G7615 FIT kernel is missing or too large ($klen / $ksz)"
+		return 1
+	}
+
+	rlen="$( ($cmd < "$img" | tar xOf - "$board_dir/root" | wc -c) 2>/dev/null )"
+	rtype="$(identify_tar "$img" "$cmd" "$board_dir/root")"
+	[ -n "$rlen" ] && [ "$rlen" -gt 0 ] && [ "$rlen" -lt "$ZTE_G7615_UBI_SIZE" ] &&
+		[ "$rtype" = "squashfs" ] || {
+		v "G7615 sysupgrade tar has missing or invalid root (type=${rtype:-none} size=${rlen:-none})"
+		return 1
+	}
+	return 0
+}
+
+zte_g7615_do_upgrade() {
+	local img="$1" cmd board_dir ktmp="/tmp/g7615-kernel.itb"
+	local kmtd umtd klen rlen ubidev rootvol
+
+	cmd="$(identify_if_gzip "$img")cat"
+	nand_verify_tar_file "$img" "$cmd" || {
+		v "G7615 sysupgrade tar integrity check failed; flash untouched"
+		return 1
+	}
+	board_dir="$(zte_g7615_board_dir "$img")"
+	[ -n "$board_dir" ] || {
+		v "G7615 sysupgrade tar is missing the board directory; flash untouched"
+		return 1
+	}
+
+	kmtd="$(find_mtd_index kernel)"
+	umtd="$(find_mtd_index ubi)"
+	[ -n "$kmtd" ] && [ -n "$umtd" ] &&
+		[ -c "/dev/mtd${kmtd}" ] && [ -c "/dev/mtd${umtd}" ] || {
+		v "G7615 kernel/ubi MTD devices not found; flash untouched"
+		return 1
+	}
+
+	# Stage 0: extract FIT to a regular file first - a broken tar pipe must
+	# never turn into a half-written kernel partition.
+	rm -f "$ktmp"
+	if ! $cmd < "$img" | tar xOf - "$board_dir/kernel" > "$ktmp" || [ ! -s "$ktmp" ]; then
+		rm -f "$ktmp"
+		v "G7615 failed to extract FIT kernel; flash untouched"
+		return 1
+	fi
+	klen="$(wc -c < "$ktmp")"
+	[ "$klen" -gt 0 ] && [ "$klen" -le "$ZTE_G7615_KERNEL_SIZE" ] || {
+		rm -f "$ktmp"
+		v "G7615 FIT kernel size out of range ($klen); flash untouched"
+		return 1
+	}
+	rlen="$( ($cmd < "$img" | tar xOf - "$board_dir/root" | wc -c) 2>/dev/null )"
+	[ -n "$rlen" ] && [ "$rlen" -gt 0 ] && [ "$rlen" -lt "$ZTE_G7615_UBI_SIZE" ] || {
+		rm -f "$ktmp"
+		v "G7615 root image size out of range (${rlen:-none}); flash untouched"
+		return 1
+	}
+
+	# Stage 1: release every UBI reference (incl. ubiblock that a running
+	# squashfs root keeps across switch_to_ramfs), then rebuild the volumes.
+	nand_detach_ubi "ubi" || v "G7615 UBI was not attached, continuing"
+
+	v "G7615 formatting ubi (mtd${umtd})..."
+	if ! ubiformat "/dev/mtd${umtd}" -y; then
+		rm -f "$ktmp"; v "G7615 ubiformat failed; kernel untouched"; return 1
+	fi
+	if ! ubiattach -m "$umtd"; then
+		rm -f "$ktmp"; v "G7615 ubiattach failed; kernel untouched"; return 1
+	fi
+	ubidev="$(nand_find_ubi ubi)"
+	[ -n "$ubidev" ] || {
+		rm -f "$ktmp"; v "G7615 cannot find attached UBI device; kernel untouched"; return 1
+	}
+	if ! ubimkvol "/dev/$ubidev" -N rootfs -s "$rlen" ||
+	   ! ubimkvol "/dev/$ubidev" -N rootfs_data -m; then
+		rm -f "$ktmp"; v "G7615 cannot create UBI volumes; kernel untouched"; return 1
+	fi
+	rootvol="$(nand_find_volume "$ubidev" rootfs)"
+	[ -n "$rootvol" ] || {
+		rm -f "$ktmp"; v "G7615 rootfs UBI volume not found; kernel untouched"; return 1
+	}
+	v "G7615 writing rootfs ($rlen bytes)..."
+	if ! $cmd < "$img" | tar xOf - "$board_dir/root" | ubiupdatevol "/dev/$rootvol" -s "$rlen" -; then
+		rm -f "$ktmp"; v "G7615 rootfs write failed; kernel untouched"; return 1
+	fi
+	nand_do_restore_config
+
+	# Stage 2 (LAST, destructive): only now touch the kernel partition.
+	v "G7615 writing FIT kernel to mtd${kmtd} ($klen bytes)..."
+	if ! mtd write "$ktmp" kernel; then
+		rm -f "$ktmp"
+		v "G7615 kernel write failed; old kernel may still be bootable"
+		return 1
+	fi
+	rm -f "$ktmp"
+	sync
+	v "G7615 sysupgrade successful"
+	return 0
+}
+
+platform_check_image() {
+	[ "$#" -gt 1 ] && return 1
+	local board="$(board_name)"
+	case "$board" in
+		zte,g7615|zte,g7615-cmcc|zte,g7615-cu|zte,g7615-ct)
+			zte_g7615_check_image "$1"
+			;;
+		*)
+			return 0
+			;;
+	esac
+}
+
+platform_do_upgrade() {
+	local board="$(board_name)"
+	case "$board" in
+		zte,g7615|zte,g7615-cmcc|zte,g7615-cu|zte,g7615-ct)
+			zte_g7615_do_upgrade "$1"
+			;;
+		zte,f7610m0|\
+		zte,f7610u)
+			nand_do_upgrade "$1"
+			;;
+		*)
+			nand_do_upgrade "$1"
+			;;
+	esac
+}
+'''
+
 
 def w(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -133,13 +330,11 @@ def main() -> None:
     dst2.write_bytes(eeprom)
     print(f"  + eeprom 落位: {dst} 和 {dst2}")
 
-    # 2) platform.sh：修 web 升级分区
-    def plat(s: str) -> str:
-        s = s.replace('CI_UBIPART="kernel2"', 'CI_UBIPART="ubi"')
-        s = s.replace('CI_ROOTPART="rootfs"', 'CI_ROOTPART="ubi"')
-        s = "\n".join(ln for ln in s.splitlines() if ln.strip() != "CI_SKIP_KERNEL_MTD=1") + "\n"
-        return s
-    modify(root / "target/linux/zx279131/base-files/lib/upgrade/platform.sh", plat, "platform.sh kernel/ubi")
+    # 2) platform.sh：整体替换为防变砖升级逻辑（kernel/ubi 布局 + 最后写 kernel）
+    #    整文件覆盖，避免字符串 replace 误伤（旧版曾把 CI_ROOTPART 误改成 ubi，
+    #    但它是 UBI volume 名应保留 rootfs —— v3 从未改它）。
+    modify(root / "target/linux/zx279131/base-files/lib/upgrade/platform.sh",
+           lambda s: PLATFORM_SH, "platform.sh 防变砖(kernel/ubi + kernel last)")
 
     # 3) caldata：加 g7615 分支
     def cal(s: str) -> str:
