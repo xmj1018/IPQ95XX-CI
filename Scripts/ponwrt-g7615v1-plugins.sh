@@ -197,6 +197,21 @@ grep -q 'PKG_SOURCE_URL:=https://github.com/istoreos/quickstart/releases/downloa
   echo "ERROR: quickstart 非作者官方 release 源，终止"; exit 1; }
 copy_istore_pkg "$ISTORE_HUB/apps/quickstart/quickstart"          quickstart
 copy_istore_pkg "$ISTORE_HUB/apps/quickstart/luci-app-quickstart" luci-app-quickstart
+
+# --- 关键修复：剔除旧写法 LUCI_EXTRA_DEPENDS:=xxx (>=版本) ---
+# 官方 luci.mk 会自行构造 LUCI_EXTRA_DEPENDS（追加 ucode 约束）用于生成 Kconfig 符号；
+# iStoreOS 包里手写的同名变量（如 "luci-lib-taskd (>=1.0.19)"）是旧写法，会覆盖官方
+# 构造、令 FormatDepends 解析出的 config 符号失效 —— 这正是 luci-app-store/istorex/
+# quickstart 三个包在 .config 里"完全无符号行"、Configure 硬校验 exit 1 的根因。
+# 依赖本身已在 LUCI_DEPENDS 用 +包名 正确声明，删掉版本约束不影响构建与功能。
+for d in quickstart luci-app-quickstart luci-app-istorex luci-app-store \
+         taskd luci-lib-taskd luci-lib-xterm; do
+  mf="./package/$d/Makefile"
+  if [ -f "$mf" ]; then
+    sed -i '/^LUCI_EXTRA_DEPENDS[ ?]*:=/d' "$mf"
+    echo "  OK: $d 旧写法 LUCI_EXTRA_DEPENDS 已剔除"
+  fi
+done
 rm -rf "$ISTORE_HUB" "$ISTORE_LUCI"
 echo "OK: iStoreOS 几件套就位（官方 release 源）"
 
