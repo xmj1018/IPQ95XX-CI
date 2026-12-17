@@ -1,0 +1,274 @@
+name: PONWRT-G7615V1 (官方 xPON 栈 + 全插件 · 官方最新源码)
+
+# G7615V1（ZX279132）—— 走能拨号的 OpenWrt 6.18 官方 xPON 栈
+#   * PON 驱动：in-tree kmod-zx27913x-xpon（完整 OMCC/PLOAM/AES-GEM）
+#   * PON 用户态：airoha-ponctl / airoha-pond / luci-app-pon（pbs05 官方）
+#   * 身份：不硬编码 SN/regid/LOID，沿用 pon-board-identity 从板载读取
+#   * 插件：honk(BTF) / OAF / MaoFan / iStoreOS / Argon / diskman / partexp / zram
+#           —— 全部取各作者官方仓库最新源码（默认分支 HEAD）
+#
+# ★ 基座参数化：能拨号那套固件的源码是 OpenWrt 6.18 的定制 fork（主线 base-files
+#   25b6adf65a + 自定义 zx279132/g7615 target）。本 workflow 不写死仓库，
+#   由 dispatch 输入 source_repo/source_ref 指定；Configure 阶段强校验
+#   g7615 设备必须存在，否则中止，绝不静默编出别的板子固件。
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: '基座源码仓库 owner/repo（能拨号那套 OpenWrt 6.18 fork）'
+        required: true
+        default: 'openwrt/openwrt'
+      source_ref:
+        description: '基座分支/commit（留空用仓库默认分支）'
+        required: false
+        default: ''
+      release_tag:
+        description: 'Release tag（留空自动生成 ponwrt-g7615v1-YYMMDD-HHMM）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ponwrt-g7615v1
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 420
+    env:
+      SOURCE_REPO: ${{ inputs.source_repo }}
+      SOURCE_REF: ${{ inputs.source_ref }}
+
+    steps:
+      - name: Checkout builder repo
+        uses: actions/checkout@v4
+        with:
+          path: builder
+
+      - name: Free build space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler dwarves flex \
+            gawk gettext git g++-multilib gcc-multilib gperf help2man intltool \
+            libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev \
+            libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
+            libtool libyaml-dev lld llvm ninja-build p7zip-full patch pkgconf \
+            python3 python3-docutils python3-pip python3-ply python3-pyelftools \
+            qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo \
+            uglifyjs unzip wget xmlto xxd zlib1g-dev zstd
+          clang --version | head -1
+          ld.lld --version | head -1
+          pahole --version || true
+
+      - name: Clone base source (能拨号那套 OpenWrt 6.18 fork)
+        run: |
+          REPO="${{ env.SOURCE_REPO }}"
+          REF="${{ env.SOURCE_REF }}"
+          echo "=== 基座: https://github.com/${REPO}.git ref=${REF:-<default>} ==="
+          if [ -n "$REF" ]; then
+            git clone --filter=blob:none --no-checkout "https://github.com/${REPO}.git" wrt
+            git -C wrt checkout "$REF"
+          else
+            git clone --depth=1 "https://github.com/${REPO}.git" wrt
+          fi
+          echo "BASE_COMMIT=$(git -C wrt rev-parse HEAD)" >> $GITHUB_ENV
+          echo "BASE_COMMIT_SHORT=$(git -C wrt rev-parse --short HEAD)" >> $GITHUB_ENV
+          echo "=== 基线信息 ==="
+          cat wrt/package/base-files/files/etc/openwrt_release 2>/dev/null | head -20 || true
+          grep -m1 '^LINUX_VERSION' wrt/include/kernel-version.mk 2>/dev/null || true
+
+      - name: Probe target/device/PON driver (写 config 头)
+        working-directory: wrt
+        run: |
+          bash ../builder/Scripts/ponwrt-g7615v1-plugins.sh . --probe | tee ../probe.txt
+
+      - name: Add plugin feeds
+        working-directory: wrt
+        run: |
+          cp -n feeds.conf.default feeds.conf 2>/dev/null || [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          echo "=== 生效 feeds.conf ==="; cat feeds.conf
+          bash ../builder/Scripts/ponwrt-g7615v1-plugins.sh . feeds
+
+      - name: Update and install feeds
+        working-directory: wrt
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Apply plugins (官方最新源码)
+        working-directory: wrt
+        run: |
+          bash ../builder/Scripts/ponwrt-g7615v1-plugins.sh . apply
+
+      - name: Cache downloads
+        uses: actions/cache@v4
+        with:
+          path: wrt/dl
+          key: ponwrt-g7615v1-dl-${{ env.BASE_COMMIT }}-${{ hashFiles('builder/Config/PONWRT-G7615V1.config') }}
+          restore-keys: |
+            ponwrt-g7615v1-dl-
+
+      - name: Configure (探测 target + 全插件 config)
+        working-directory: wrt
+        run: |
+          # ---- 探测 target（zx279132 优先，退而 zx279131）----
+          TARGET=
+          for t in zx279132 zx279131; do
+            [ -d "target/linux/$t" ] && TARGET="$t" && break
+          done
+          [ -n "$TARGET" ] || {
+            echo "ERROR: 基座无 zx279132/zx279131 target——仓库/分支选错了。"
+            echo "可用 target:"; ls target/linux/ | grep -i zx || true
+            echo "请改 dispatch 的 source_repo/source_ref 为含 ZX279132/G7615 支持的 fork。"
+            exit 1; }
+          echo "TARGET=$TARGET" >> $GITHUB_ENV
+
+          # ---- 探测 device profiles，强制校验 g7615 存在（防编错板）----
+          DEVS=$(grep -rhoE '^define Device/[A-Za-z0-9_.-]+' target/linux/$TARGET/image/*.mk 2>/dev/null \
+                 | sed 's#^define Device/##' | sort -u)
+          echo "=== 可用 device ==="; echo "$DEVS"
+          DEV=$(echo "$DEVS" | grep -iE 'g7615' | head -1)
+          if [ -z "$DEV" ]; then
+            echo "ERROR: 基座 target=$TARGET 下无 g7615 设备定义——会编成别的板子，中止。"
+            echo "上面列出的 device 里没有 g7615。请把 source_repo/source_ref 换成包含"
+            echo "zte_g7615 / zte_g7615-cmcc 设备定义的 fork（能拨号那套固件的源码树）。"
+            exit 1; }
+          echo "DEVICE=$DEV" >> $GITHUB_ENV
+
+          # ---- 探测 in-tree PON 驱动包名 ----
+          KPON=$(ls package/kernel/ 2>/dev/null | grep -iE '^zx27913[12]-xpon$' | head -1)
+          [ -n "$KPON" ] || { echo "ERROR: 未找到 in-tree xpon 驱动包（package/kernel/zx27913x-xpon）"; exit 1; }
+          echo "KPON=$KPON" >> $GITHUB_ENV
+
+          # ---- 拼 config：target 头 + 固定 config ----
+          {
+            echo "CONFIG_TARGET_${TARGET}=y"
+            echo "CONFIG_TARGET_${TARGET}_generic=y"
+            echo "CONFIG_TARGET_DEVICE_${TARGET}_generic_DEVICE_${DEV}=y"
+            echo "# in-tree 官方 xPON 驱动"
+            echo "CONFIG_PACKAGE_kmod-${KPON}=y"
+          } > ../config.head
+          cat ../config.head ../builder/Config/PONWRT-G7615V1.config > .config
+
+          echo "=== config 头 ==="; cat ../config.head
+          make defconfig
+
+          # ---- 硬校验：PON 栈 + 全插件必须生效 ----
+          assert_cfg() { grep -q "^$1$" .config || { echo "MISSING CONFIG: $1"; grep "${1%%=*}" .config | head -10; exit 1; }; }
+          echo "=== 硬校验 ==="
+          assert_cfg "CONFIG_TARGET_${TARGET}_generic_DEVICE_${DEV}=y"
+          assert_cfg "CONFIG_PACKAGE_kmod-${KPON}=y"
+          assert_cfg "CONFIG_PACKAGE_airoha-ponctl=y"
+          assert_cfg "CONFIG_PACKAGE_airoha-pond=y"
+          assert_cfg "CONFIG_PACKAGE_luci-app-pon=y"
+          assert_cfg "CONFIG_DEBUG_INFO_BTF=y"
+          for p in honk luci-app-honk open-app-filter luci-app-oaf \
+                   maofan-data maofan-stun luci-app-maofan luci-theme-maofan \
+                   quickstart luci-app-quickstart luci-app-istorex luci-app-store \
+                   taskd luci-theme-argon luci-app-diskman luci-app-partexp zram-swap; do
+            assert_cfg "CONFIG_PACKAGE_${p}=y"
+          done
+          echo "PASS: PON 栈 + 全插件 + BTF 全部生效"
+          echo "DEVICE_MODULE=$(echo "$DEV" | tr '.-' '__')" >> $GITHUB_ENV
+
+      - name: Download package sources
+        working-directory: wrt
+        run: |
+          make download -j"$(nproc)" || make download -j1 V=s
+
+      - name: Prebuild luci host tools
+        working-directory: wrt
+        run: |
+          LUCIBASE=$(dirname "$(dirname "$(find feeds -name po2lmo.c 2>/dev/null | head -1)")")
+          if [ -n "$LUCIBASE" ] && [ -d "$LUCIBASE" ]; then
+            make -C "$LUCIBASE/src" clean po2lmo jsmin || true
+          fi
+
+      - name: Build firmware
+        working-directory: wrt
+        run: |
+          set -o pipefail
+          if make -j"$(nproc)" V=s > ../build.log 2>&1; then
+            echo "########## BUILD OK ##########"
+            tail -n 40 ../build.log
+          else
+            echo "########## BUILD FAILED ##########"
+            grep -n -E "make\[[0-9]+\]: \*\*\* .*Error [0-9]" ../build.log | tail -30 || true
+            grep -n -iE "error: |fatal error|undefined reference|No rule to make target" ../build.log | tail -40 || true
+            tail -n 120 ../build.log
+            exit 1
+          fi
+
+      - name: Save build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Collect firmware
+        run: |
+          echo "=== target dirs ==="; find wrt/bin/targets -maxdepth 2 -type d | head -20
+          mkdir -p out
+          # 只收 G7615 相关 sysupgrade + initramfs + 校验文件
+          find wrt/bin/targets -type f \
+            \( -iname "*g7615*sysupgrade*.bin" \
+            -o -iname "*g7615*initramfs*.bin" \
+            -o -iname "*g7615*.bin" \) \
+            -exec cp -v {} out/ \; 2>/dev/null || true
+          for f in sha256sums profiles.json; do
+            find wrt/bin/targets -type f -name "$f" -exec cp -v {} out/ \; 2>/dev/null || true
+          done
+          echo "=== out ==="; ls -la out/
+          [ -n "$(ls -A out/ 2>/dev/null | grep -v '^sha256sums$\|^profiles.json$')" ] \
+            || { echo "ERROR: 未收集到 G7615 固件"; exit 1; }
+          (cd out && sha256sum *.bin > sha256sums.bin 2>/dev/null || true)
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ponwrt-g7615v1-${{ env.BASE_COMMIT_SHORT }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Create release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          [ -n "$TAG" ] || TAG="ponwrt-g7615v1-$(date +%y%m%d-%H%M)"
+          NOTES=$(cat <<EOF
+          基座：${{ env.SOURCE_REPO }}@${{ env.BASE_COMMIT_SHORT }}（能拨号的 OpenWrt 6.18 官方 xPON 栈）
+          TARGET=${{ env.TARGET }} DEVICE=${{ env.DEVICE }} PON驱动=kmod-${{ env.KPON }}
+
+          PON：in-tree 官方 xPON（完整 OMCC/PLOAM/AES-GEM），用户态 ponctl/pond（pbs05 官方最新）；
+          身份不硬编码，沿用 pon-board-identity 从板载读取（电信机刷移动版照样拨号）。
+
+          插件全部官方仓库最新源码：honk(BTF) / OAF / MaoFan / iStoreOS(quickstart+istorex+store)
+          / Argon / diskman / partexp / zram。SSID=G7615V1-2.4G/-5G，主机名 G7615V1。
+          EOF
+          )
+          gh release create "$TAG" out/* \
+            --repo "${{ github.repository }}" \
+            --title "PonWrt G7615V1 $TAG" \
+            --notes "$NOTES" \
+            --prerelease
