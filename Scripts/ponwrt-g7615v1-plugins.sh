@@ -265,7 +265,9 @@ FAIL=0
 for p in luci-app-honk luci-app-oaf luci-app-maofan luci-theme-maofan \
          luci-app-store luci-app-istorex luci-app-quickstart quickstart \
          luci-theme-argon luci-app-diskman luci-app-partexp; do
-  if ls -d package/"$p" >/dev/null 2>&1 || ls -d package/feeds/*/"$p" >/dev/null 2>&1; then
+  # 插件实际落点可能是嵌套目录（如 package/OpenAppFilter/luci-app-oaf、
+  # package/maofan/luci-app-maofan），需在 package/ 下递归查找，不能只查两层。
+  if find package -type d -name "$p" -print -quit 2>/dev/null | grep -q .; then
     echo "  OK      $p"
   else
     echo "  MISSING $p"; FAIL=1
