@@ -15,7 +15,9 @@
      恢复并在 probe 前校验，避免空 wlan 分区导致 probe -12 / 无无线菜单
   4) etc/config/wireless 预置 2.4G+5G（LuCI 无线菜单恒在）
   5) 01_leds: 给 zte,g7615 绑 LAN1-4 link 灯（PON 灯 green:wan 不动）
-  6) 05_fw_defaults / config_generate: root 固定密码 password
+  6) 06_g7615_rootpw / config_generate: root 固定密码 password
+     （改名避开官方 uboot-envtools 提供的 05_fw_defaults，否则 apk 安装时
+       报 "trying to overwrite etc/board.d/05_fw_defaults owned by base-files" 冲突）
 
 用法：python3 g7615v1-nondead-uboot-port.py <wrt源码根目录>
 """
@@ -364,12 +366,21 @@ def main() -> None:
             "board_config_flush\n\nexit 0\n"
         )
         return pw
-    fwd = root / "target/linux/zx279131/base-files/etc/board.d/05_fw_defaults"
+    # 注意：不能叫 05_fw_defaults —— 官方 uboot-envtools(feeds/base) 也提供同名文件
+    # （install -m0644 uboot-envtools/files/fw_defaults .../etc/board.d/05_fw_defaults），
+    # apk 装包时报 "trying to overwrite ... owned by base-files" 导致 package/install 失败。
+    # 用 06_ 前缀：board.d 按文件名字典序执行，紧跟官方 05 之后，root 密码照常写入。
+    fwd = root / "target/linux/zx279131/base-files/etc/board.d/06_g7615_rootpw"
     if not fwd.exists() or "G7615V1 ROOT PASSWD" not in fwd.read_text(encoding="utf-8", errors="replace"):
         w(fwd, fw_defaults(""))
         print(f"  + root 密码(board.d credentials): {fwd}")
     else:
         print("  = root 密码已配置")
+    # 清理旧注入残留：若源码树里还留着旧的 05_fw_defaults（我们此前写入、撞官方包），删掉
+    old_fwd = root / "target/linux/zx279131/base-files/etc/board.d/05_fw_defaults"
+    if old_fwd.exists() and "G7615V1 ROOT PASSWD" in old_fwd.read_text(encoding="utf-8", errors="replace"):
+        old_fwd.unlink()
+        print(f"  - 删除旧冲突文件: {old_fwd}")
 
     # 5) wireless 预置
     wp = root / "target/linux/zx279131/base-files/etc/config/wireless"
