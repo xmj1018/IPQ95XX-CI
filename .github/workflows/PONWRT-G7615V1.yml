@@ -118,6 +118,10 @@ jobs:
       - name: Update and install feeds
         working-directory: wrt
         run: |
+          # czghzh 基座的 fullcone patch 里有针对 zh_Hans/firewall.po 的翻译 hunk，
+          # 官方最新 luci feed 行号漂移会让它打不上并令 feeds update -a 返回 1。
+          # 该 hunk 纯中文翻译，剔除后不影响 fullcone 功能；保留其余功能 hunk。
+          python3 ../builder/Scripts/ponwrt-trim-fullcone-po.py .
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
