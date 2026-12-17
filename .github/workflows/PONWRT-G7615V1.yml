@@ -162,7 +162,7 @@ jobs:
             echo "ERROR: 基座 target=$TARGET 下无 g7615 设备定义——会编成别的板子，中止。"
             echo "上面列出的 device 里没有 g7615。请把 source_repo/source_ref 换成包含"
             echo "zte_g7615 / zte_g7615-cmcc 设备定义的 fork（能拨号那套固件的源码树）。"
-            exit 1; }
+            exit 1; fi
           echo "DEVICE=$DEV" >> $GITHUB_ENV
 
           # ---- 探测 in-tree PON 驱动包名 ----
