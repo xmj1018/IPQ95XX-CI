@@ -204,7 +204,7 @@ jobs:
           # ---- 硬校验：PON 栈 + 全插件必须生效 ----
           assert_cfg() { grep -q "^$1$" .config || { echo "MISSING CONFIG: $1"; grep "${1%%=*}" .config | head -10; exit 1; }; }
           echo "=== 硬校验 ==="
-          assert_cfg "CONFIG_TARGET_${TARGET}_generic_DEVICE_${DEV}=y"
+          assert_cfg "CONFIG_TARGET_DEVICE_${TARGET}_generic_DEVICE_${DEV}=y"
           assert_cfg "CONFIG_PACKAGE_kmod-${KPON}=y"
           assert_cfg "CONFIG_PACKAGE_airoha-ponctl=y"
           assert_cfg "CONFIG_PACKAGE_airoha-pond=y"

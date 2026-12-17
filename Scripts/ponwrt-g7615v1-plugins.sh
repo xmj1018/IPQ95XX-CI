@@ -45,6 +45,11 @@ fi
 if [ "$MODE" = "feeds" ]; then
   [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
 
+  # 基座自带 openwrt/video feed 的 qt5base 存在 Kconfig 循环依赖
+  # （choice <choice> <-> PACKAGE_qt5base-gui <-> BUILD_..._OPENGL_OPENGLES2），
+  # 会让 make defconfig 报错中断。本固件不含任何视频包，剔除该 feed。
+  sed -i 's|^src-git video |#src-git video |' feeds.conf
+
   add_feed() {
     local name="$1" url="$2"
     grep -q "^src-git ${name} " feeds.conf || echo "src-git ${name} ${url}" >> feeds.conf
