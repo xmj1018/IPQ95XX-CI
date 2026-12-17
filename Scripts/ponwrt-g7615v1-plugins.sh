@@ -265,9 +265,10 @@ FAIL=0
 for p in luci-app-honk luci-app-oaf luci-app-maofan luci-theme-maofan \
          luci-app-store luci-app-istorex luci-app-quickstart quickstart \
          luci-theme-argon luci-app-diskman luci-app-partexp; do
-  # 插件实际落点可能是嵌套目录（如 package/OpenAppFilter/luci-app-oaf、
-  # package/maofan/luci-app-maofan），需在 package/ 下递归查找，不能只查两层。
-  if find package -type d -name "$p" -print -quit 2>/dev/null | grep -q .; then
+  # 插件落点分两类：实体嵌套目录（package/OpenAppFilter/luci-app-oaf、
+  # package/maofan/luci-app-maofan，type d）与 feeds install 生成的符号链接
+  # （package/feeds/<feed>/<pkg>，type l）。两类都要认，递归查 package/。
+  if find package \( -type d -o -type l \) -name "$p" -print -quit 2>/dev/null | grep -q .; then
     echo "  OK      $p"
   else
     echo "  MISSING $p"; FAIL=1
