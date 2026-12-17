@@ -219,13 +219,31 @@ jobs:
           grep -q '^CONFIG_KERNEL_DEBUG_INFO_BTF=y$' .config || \
             grep -q '^CONFIG_DEBUG_INFO_BTF=y$' .config || \
             { echo "MISSING CONFIG: KERNEL_DEBUG_INFO_BTF (honk eBPF 前提)"; exit 1; }
-          # OAF 主程序真实符号是 appfilter（Makefile PKG_NAME，非目录名 open-app-filter）
-          for p in honk luci-app-honk appfilter luci-app-oaf \
-                   maofan-data maofan-stun luci-app-maofan luci-theme-maofan \
-                   quickstart luci-app-quickstart luci-app-istorex luci-app-store \
-                   taskd luci-theme-argon luci-app-diskman luci-app-partexp zram-swap; do
-            assert_cfg "CONFIG_PACKAGE_${p}=y"
+          # 插件包：一次性全量诊断，不再发现一个退一个。把每个包在 .config 里的
+          # 真实符号状态、缺失包的 Makefile 落点与关键变量全部打出来，一次看全。
+          DIAG_PKGS="honk luci-app-honk appfilter luci-app-oaf \
+                     maofan-data maofan-stun luci-app-maofan luci-theme-maofan \
+                     quickstart luci-app-quickstart luci-app-istorex luci-app-store \
+                     taskd luci-theme-argon luci-app-diskman luci-app-partexp zram-swap"
+          MISSING_LIST=""
+          echo "=== [全量诊断] 插件包在 .config 的真实符号 ==="
+          for p in $DIAG_PKGS; do
+            if grep -q "^CONFIG_PACKAGE_${p}=y$" .config; then
+              echo "  OK       $p"
+            else
+              cur=$(grep -E "^#? ?CONFIG_PACKAGE_${p}(=|$)" .config | head -1)
+              echo "  MISSING  $p  [.config: ${cur:-<完全无符号行>}]"
+              MISSING_LIST="$MISSING_LIST $p"
+            fi
           done
+          echo "=== [全量诊断] 缺失包 Makefile 落点 + 关键变量 ==="
+          for p in $MISSING_LIST; do
+            mf=$(find package -maxdepth 4 -type f -path "*/$p/Makefile" 2>/dev/null | head -1)
+            echo "--- $p -> ${mf:-<未找到 Makefile>} ---"
+            [ -n "$mf" ] && grep -nE 'PKG_NAME|LUCI_NAME|LUCI_DEPENDS|LUCI_EXTRA_DEPENDS|luci.mk|define Package' "$mf" | head -12
+          done
+          echo "=== [全量诊断] 缺失汇总:${MISSING_LIST:-<无>} ==="
+          [ -z "$MISSING_LIST" ] || exit 1
           echo "PASS: PON 栈 + 全插件 + BTF 全部生效"
           echo "DEVICE_MODULE=$(echo "$DEV" | tr '.-' '__')" >> $GITHUB_ENV
 
