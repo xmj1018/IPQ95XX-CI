@@ -219,7 +219,8 @@ jobs:
           grep -q '^CONFIG_KERNEL_DEBUG_INFO_BTF=y$' .config || \
             grep -q '^CONFIG_DEBUG_INFO_BTF=y$' .config || \
             { echo "MISSING CONFIG: KERNEL_DEBUG_INFO_BTF (honk eBPF 前提)"; exit 1; }
-          for p in honk luci-app-honk open-app-filter luci-app-oaf \
+          # OAF 主程序真实符号是 appfilter（Makefile PKG_NAME，非目录名 open-app-filter）
+          for p in honk luci-app-honk appfilter luci-app-oaf \
                    maofan-data maofan-stun luci-app-maofan luci-theme-maofan \
                    quickstart luci-app-quickstart luci-app-istorex luci-app-store \
                    taskd luci-theme-argon luci-app-diskman luci-app-partexp zram-swap; do
