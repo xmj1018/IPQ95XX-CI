@@ -34,6 +34,29 @@ rm -rf "$THEME_DST"
 cp -a "$TMP/ferro/package/zte/luci-theme-zwrt" "$THEME_DST"
 grep -q 'PKG_NAME:=luci-theme-zwrt' "$THEME_DST/Makefile" \
   || { echo "ERROR: luci-theme-zwrt Makefile 异常"; exit 1; }
+
+# --- 关键兼容性修复：AV5 底座的 ucode 引擎不支持 (?:...) 非捕获组 ---
+# FerroOS(G100S) 主题 header.ut 的版本号正则用了 /(?:...)/，AV5(ZWRT 25.12)
+# 的 ucode 解析到 '(?:' 会抛 "Repetition not preceded by valid expression"，
+# 导致 header→sysauth 渲染失败，整个 LuCI 登录页 500（刷机后无法登录）。
+# 改为普通捕获组 '('（功能等价，取值仍用 mv[1]）。对主题内所有 .ut/.uc 通用处理。
+THEME_UT="$THEME_DST/ucode/template"
+if [ -d "$THEME_UT" ]; then
+  FIXED=0
+  while IFS= read -r uf; do
+    if grep -qF '(?:' "$uf"; then
+      python3 - "$uf" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+open(p, 'w', encoding='utf-8').write(s.replace('(?:', '('))
+PYEOF
+      FIXED=$((FIXED+1))
+      echo "  FIX: 非捕获组 -> 捕获组: ${uf#$THEME_DST/}"
+    fi
+  done < <(find "$THEME_UT" -type f \( -name '*.ut' -o -name '*.uc' \))
+  echo "  OK: ucode 正则兼容性修复 $FIXED 个文件"
+fi
 echo "  OK: luci-theme-zwrt (白蓝主题) 就位"
 
 # ---------- 3) 拷贝 luci-app-zte-home (旗舰首页) ----------
