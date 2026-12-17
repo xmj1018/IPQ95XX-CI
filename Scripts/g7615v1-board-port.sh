@@ -261,7 +261,13 @@ cat > "$DTS_DIR/zx279131-zte-g7615.dts" <<'DTS'
 	};
 };
 
-/* Syzygy M6.16-OPEN prod-single-104 分区布局（G7615V1 实机验证） */
+/* 不死 U-Boot（CMCC 原厂 M6.16 prod-single）分区布局 —— 实机提取自
+ * openwrt-snapshot-...-zx279132-generic-zte_g7615-cmcc 原包 FIT DTB。
+ * 不死 U-Boot 固化只认 kernel(=原 kernel1, 裸 FIT) + ubi(=原 kernel2,
+ * linux,ubi, rootfs/rootfs_data 两个卷合一)。之前用 prod-single-104 的
+ * kernel@0xd00000 + rootfs/rootfs_data 分家布局，不死 U-Boot 刷入后内核
+ * 按新表找不到 rootfs -> 无限重启。这里对齐原厂布局，CI 直接编出可刷包。
+ */
 &spifc {
 	status = "okay";
 
@@ -300,36 +306,24 @@ cat > "$DTS_DIR/zx279131-zte-g7615.dts" <<'DTS'
 			};
 
 			partition@900000 {
-				label = "wlan_ext";
-				reg = <0x00900000 0x00400000>;
+				label = "usercfg";
+				reg = <0x00900000 0x00800000>;
 			};
 
-			partition@d00000 {
+			partition@1100000 {
+				label = "middle";
+				reg = <0x01100000 0x00600000>;
+			};
+
+			partition@1700000 {
 				label = "kernel";
-				reg = <0x00d00000 0x00c00000>;
+				reg = <0x01700000 0x02800000>;
 			};
 
-			partition@1900000 {
-				label = "bootmeta";
-				reg = <0x01900000 0x00100000>;
-				read-only;
-			};
-
-			partition@1a00000 {
+			partition@3f00000 {
 				compatible = "linux,ubi";
-				label = "rootfs";
-				reg = <0x01a00000 0x06800000>;
-			};
-
-			partition@8200000 {
-				label = "rootfs_data";
-				reg = <0x08200000 0x07d00000>;
-			};
-
-			partition@ff00000 {
-				label = "bbt_reserved";
-				reg = <0x0ff00000 0x00100000>;
-				read-only;
+				label = "ubi";
+				reg = <0x03f00000 0x0c100000>;
 			};
 		};
 	};
@@ -354,10 +348,13 @@ define Device/zte_g7615
   DEVICE_DTS := zx279131-zte-g7615
   BLOCKSIZE := 128k
   PAGESIZE := 2048
-  KERNEL_IN_UBI := 1
-  IMAGES := sysupgrade.bin factory-ubi.bin
+  # 不死 U-Boot 布局：kernel=裸 FIT（写 mtd kernel），rootfs=单一 UBI（写 mtd ubi）。
+  # 切勿把 kernel 塞进 UBI（不死 UB 读不到裸 FIT），故不设 kernel-in-ubi 开关。
+  # sysupgrade-tar 不传参时用 $(IMAGE_KERNEL)=裸 FIT + $(IMAGE_ROOTFS)=squashfs，
+  # 不死 UB 的 sysupgrade 脚本按 tar 内 kernel/root 分别写 kernel / ubi 分区。
+  IMAGES := sysupgrade.bin factory.bin
   IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
-  IMAGE/factory-ubi.bin := append-ubi
+  IMAGE/factory.bin := append-ubi
   DEVICE_PACKAGES += kmod-gpio-button-hotplug $(ZX279131_USB_PACKAGES) \
 	kmod-nft-bridge kmod-nf-conntrack-bridge iperf3 \
 	kmod-zx279131-xpon airoha-ponctl airoha-pond luci-app-pon \

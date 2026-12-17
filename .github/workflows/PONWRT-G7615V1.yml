@@ -95,16 +95,25 @@ jobs:
           cat wrt/package/base-files/files/etc/openwrt_release 2>/dev/null | head -20 || true
           grep -m1 '^LINUX_VERSION' wrt/include/kernel-version.mk 2>/dev/null || true
 
-      - name: Inject G7615V1 board support (DTS/device/网络/校准件)
+      - name: Inject G7615V1 board support (不死UB分区/DTS/device/网络/校准件)
         working-directory: wrt
         run: |
           echo "=== 注入 G7615V1 板级文件到 czghzh/openwrt 基座 ==="
           bash ../builder/Scripts/g7615v1-board-port.sh .
+          echo "=== 注入不死 U-Boot 运行时适配（kernel/ubi 升级 + 无线 + 密码 + LED）==="
+          python3 ../builder/Scripts/g7615v1-nondead-uboot-port.py .
           echo "=== 验证注入结果 ==="
           grep -q 'define Device/zte_g7615' target/linux/zx279131/image/generic.mk
           grep -q 'zte,g7615' target/linux/zx279131/base-files/etc/board.d/02_network
+          # 分区表必须是不死 UB 的 kernel + ubi，不能是 rootfs/rootfs_data 分家
+          grep -q 'label = "kernel"' target/linux/zx279131/dts/zx279131-zte-g7615.dts
+          grep -q 'label = "ubi"' target/linux/zx279131/dts/zx279131-zte-g7615.dts
+          # g7615 块内不得设 KERNEL_IN_UBI（基座 F7610 设备的设置与我们无关）
+          ! awk '/define Device\/zte_g7615/{f=1} f&&/KERNEL_IN_UBI *:=/{bad=1} /endef/&&f{exit bad?1:0}' target/linux/zx279131/image/generic.mk
+          grep -q 'CI_UBIPART="ubi"' target/linux/zx279131/base-files/lib/upgrade/platform.sh
+          test -s target/linux/zx279131/base-files/lib/firmware/mediatek/mt7916_eeprom.bin
           ls -la target/linux/zx279131/base-files/lib/firmware/zte/
-          echo "PASS: G7615V1 板级文件已注入"
+          echo "PASS: G7615V1 不死 U-Boot 布局 + 运行时修复已注入"
 
       - name: Probe target/device/PON driver (写 config 头)
         working-directory: wrt
