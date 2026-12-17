@@ -90,6 +90,15 @@ jobs:
           test -f wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch \
             && echo "OK: strscpy patch 已安装" || { echo "ERROR: patch 安装失败"; exit 1; }
 
+          # ---- 移植 FerroOS 旗舰首页 + 白蓝主题（前端原版 + zte.pon.home 适配层）----
+          echo "=== 移植 FerroOS 首页+主题（Heroicus 官方 fork）==="
+          bash Scripts/g7615av5-ferro-home-port.sh "$GITHUB_WORKSPACE/wrt"
+          test -f wrt/package/ferro/luci-app-zte-home/Makefile \
+            && test -f wrt/package/ferro/luci-theme-zwrt/Makefile \
+            && test -f wrt/package/ferro/ferro-home-rpcd/files/usr/libexec/rpcd/zte.pon \
+            && echo "OK: FerroOS 首页+主题+数据适配层已就位" \
+            || { echo "ERROR: FerroOS 移植文件缺失"; exit 1; }
+
       - name: Configure
         run: |
           cd wrt
@@ -109,7 +118,8 @@ jobs:
             PACKAGE_maofan-data PACKAGE_maofan-stun PACKAGE_luci-app-maofan \
             PACKAGE_luci-theme-maofan PACKAGE_nlbwmon \
             PACKAGE_luci-app-store PACKAGE_luci-lib-taskd PACKAGE_taskd \
-            PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp; do
+            PACKAGE_luci-app-diskman PACKAGE_luci-app-partexp \
+            PACKAGE_luci-app-zte-home PACKAGE_luci-theme-zwrt PACKAGE_ferro-home-rpcd; do
             if grep -q "^CONFIG_${p}=y" .config; then
               echo "  OK  $p"
             else
@@ -158,10 +168,12 @@ jobs:
           gh_token: ${{ secrets.GITHUB_TOKEN }}
           body: |
             ### ZTE ZXHN G7615 AV5 (ZWRT next, Wi-Fi + 硬件加速)
-            - 基于 fxfall/ZWRT **next 分支**（ImmortalWrt v25.12.1 + Linux 7.3.8），上游 commit ${{ env.UPSTREAM_COMMIT }}
-            - **原生 MT7916 Wi-Fi 6**：mt76(mt7915e) + wpad-openssl + zte-wlan-caldata，DTS PCIe/WOE 上游已开（作者已实机验收 913Mbps）
+            - 基于 fxfall/ZWRT **next 分支最新源码**（ImmortalWrt v25.12.1 + Linux 7.3.x，含上游 12-15~12-17 全部稳定性/NPU/加密/PON 修复），上游 commit ${{ env.UPSTREAM_COMMIT }}
+            - **原生 MT7916 Wi-Fi 6**：mt76(mt7915e) + wpad-openssl + zte-wlan-caldata，DTS PCIe/WOE 上游已开（作者已实机验收 913Mbps）。本版含上游 12 月全部无线修复：mt76 WOE 0-CPU TX A-MPDU BA 锁死(full-TID 聚合)、RCU STA/VIF teardown skb UAF、快速 WCID 复用、DBDC/WCID/OEM STA-BA 顺序、mt76-tx kthread 绑核 + fw4 hotplug race、IDM RX page posting 加固、802.11s MESH 与 WOE 隔离，彻底解决 WiFi 连不上/掉线/不稳定；mt76-tx 与 PLL/PON SerDes 死锁互斥修复(55416e4)解决偶发硬锁重启；CONFIG_MT76_LEDS 重开使 WLAN 灯正常；board.json 断电自愈(459403d/b245a31)避免掉配置。全部为上游源码自带，clone HEAD 自动生效，未额外打补丁
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON / **0-CPU WOE 无线卸载**
             - **精简版**：官方源码默认 + 叠加 honk(eBPF/含内核 BTF) / OAF 应用过滤 / MaoFan 主题 / 应用商店 luci-app-store(仅商店，无 iStoreOS 首页) / 磁盘管理 / 分区扩容
+            - **FerroOS 旗舰首页 + 白蓝主题（完整前端）**：移植自 Heroicus/ZWRT-G100S-17N3 官方 fork 的 luci-app-zte-home(网络总览) + luci-theme-zwrt（名牌/logo 与官方原样一致）+ zte-app-icons 彩色图标资源(apps.json/sprite.webp 99 个 App 图标)。物理接口 PON/LAN/USB 彩色图标、活动应用图标、流量曲线、硬件状态全部为官方原版前端。
+            - **数据层说明**：用 zte.pon.home 适配层读系统真实数据(CPU/内存/温度/PON 状态/网口速率)。物理接口彩色图标可正常显示实时状态；「活动应用」内容依赖 FerroOS 专有 NPU DPI(zte-sqm-ctl)，AV5 无此引擎，故显示"暂无活跃应用"(图标资源完整保留，若将来有兼容快照会自动透传)；OTA 为 FerroOS 签名固件专用，AV5 上不可用。**按钮跳转已逐项核实并重映射**：FerroOS 专有的光猫配置/硬件加速/漫游/诊断/应用流量/文件共享入口，已从 admin/ont/* 等 AV5 不存在的路由，重映射到 AV5 实际编译的功能对等页面(zte-pon 配置/诊断、zte-sqm、zte-mesh、prism、系统挂载点)，点击均可正常跳转；无线/接口/防火墙/IPTV/iStore 商店为 AV5 原生页，直接可达。
             - 无线名/IP/hostname 全用官方默认，未做任何改名/改址/改名牌
             - 驱动全按官方：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON / 0-CPU WOE 无线卸载
             - 无线名/主机名/IP 全部官方默认：SSID ZWRT-2G/5G、IP 192.168.1.1（未做任何改名/改址）
