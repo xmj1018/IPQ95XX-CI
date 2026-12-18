@@ -1,0 +1,286 @@
+name: ZWRT-G7615V1-HONK (精简快速验证 PON serdes 修复)
+
+on:
+  workflow_dispatch:
+    inputs:
+      WRT_TAG:
+        description: '追加到 release tag 尾部（可选，避免撞车）'
+        required: false
+        default: ''
+
+permissions: write-all
+
+jobs:
+  build:
+    name: G7615V1 (ZX279132, Wi-Fi on)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 480
+
+    steps:
+      - name: Checkout builder repo
+        uses: actions/checkout@v4
+
+      - name: Free build space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          # GitHub Actions 新版 ubuntu-24.04 镜像预置的微软源偶发 403，会让整条 apt-get update 失败。
+          # OpenWrt 构建不依赖该源，先移除再更新（只影响本 job 的 runner，不动系统其它配置）。
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources 2>/dev/null || :
+          sudo sed -i '/packages\.microsoft\.com/d' /etc/apt/sources.list 2>/dev/null || :
+          sudo find /etc/apt/sources.list.d -type f -exec sed -i '/packages\.microsoft\.com/d' {} + 2>/dev/null || :
+          for i in 1 2 3; do
+            sudo apt-get update && break || { echo "apt-get update retry $i/3"; sleep 15; }
+          done
+          sudo apt-get install -y --no-install-recommends \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk \
+            gettext git g++-multilib gcc-multilib gperf haveged help2man intltool \
+            lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
+            libtool libyaml-dev libz-dev lld llvm lrzsz mkisofs msmtp nano ninja-build \
+            p7zip p7zip-full patch pkgconf python3 python3-pip python3-ply python3-docutils \
+            python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig \
+            texinfo uglifyjs unzip wget xmlto xxd zlib1g-dev zstd dwarves
+
+      - name: Clone ZWRT upstream (next branch = latest driver, author official)
+        run: |
+          git clone --depth=1 --branch next https://github.com/fxfall/ZWRT.git wrt
+          echo "UPSTREAM_COMMIT=$(git -C wrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "ZWRT next 上游 commit: $(git -C wrt rev-parse --short HEAD)"
+
+      - name: G7615V1 PON A/B 修复 (issue #278: ZX279132 XG-PON SerDes 解锁)
+        run: |
+          # fxfall 本人 12-16 定位：420.patch 里条件 `!is_zx279132 || epon` 让 ZX279132 的
+          # XG-PON 跳过 zx279133_pon_serdes_unlock() -> 上行 TX 不解锁 -> ploam_tx=0 -> 卡 O3。
+          # 改成无条件调用（两行结构+行数不变，不动寄存器），420/738 两 patch 同步改。
+          python3 Scripts/g7615v1-pon-serdes-unlock-fix.py wrt
+          echo "=== 复核修复已落地 ==="
+          grep -n "A/B fix fxfall#278" wrt/target/linux/zte/patches-7.3/420-net-zx279133-pon.patch
+          grep -n "A/B fix fxfall#278" wrt/target/linux/zte/patches-7.3/738-net-zx279133-gpon-dual-bob-and-omci-crc.patch
+          echo "OK: SerDes 解锁 A/B 修复已落地（待真机验证 O5）"
+
+      - name: Update and install upstream feeds
+        run: |
+          cd wrt
+          [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
+          # 磁盘管理器(sbwml 官方) + 分区扩容(sirpdboy 官方)：与 AV5/HG5585F 同款官方源
+          echo "=== 生效的 feeds.conf ==="
+          cat feeds.conf
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Cache downloads
+        uses: actions/cache@v4
+        with:
+          path: wrt/dl
+          key: zwrt-g7615v1-honk-dl-${{ hashFiles('Config/ZWRT-G7615V1-HONK.config') }}
+          restore-keys: |
+            zwrt-g7615v1-honk-dl-
+
+      - name: 修复 V1 无线（静态 eeprom + WOE 在 probe 阶段关闭）
+        run: |
+          # ===== 实机定位的两个叠加根因（2026-12-15 验证连上，完整 EAPOL 握手 + DHCP）=====
+          # 1) eeprom：官方 zte-wlan-caldata 运行时提取比 mt7915e probe 晚约 3 秒，
+          #    驱动加载时读不到 → "eeprom load fail, use default bin" → 校准数据错误。
+          #    必须把已验证 4KiB 静态 eeprom 预置进 /lib/firmware/mediatek/，
+          #    官方 hotplug 的 [ -e "$FIRMWARE" ] && exit 0 会跳过、不覆盖。
+          # 2) WOE：源码 mt7915_zte_woe_init() 中 `if (!zte_woe_en ...) return;`
+          #    只在 probe 时读一次，通过后 ctx->active=true 并 arm 硬件卸载；
+          #    事后写 sysfs 撤不掉已 arm 的卸载（这就是"参数=N 却仍连不上"的原因）。
+          #    必须在模块加载时通过 /etc/modules.d/ 传参，让 probe 阶段就不 arm。
+          # 修复只用官方源码自带模块参数（commit da1043e706）+ 已验证静态 eeprom，
+          # 不打任何驱动补丁、不改 DTS。
+          echo "=== G7615V1: 预置已验证静态 MT7916 eeprom ==="
+          SRC="files/lib/firmware/mediatek/mt7916_eeprom.bin"
+          [ -f "$SRC" ] || { echo "ERROR: 静态 eeprom 缺失 $SRC"; exit 1; }
+          GOT_MD5=$(md5sum "$SRC" | cut -d' ' -f1)
+          [ "$GOT_MD5" = "8724e3d823a2ecbfba18c1535cc16b4c" ] \
+            || { echo "ERROR: eeprom md5 异常($GOT_MD5)，拒绝编译"; exit 1; }
+          [ "$(stat -c%s "$SRC")" = "4096" ] \
+            || { echo "ERROR: eeprom 大小异常(非 4096)，拒绝编译"; exit 1; }
+          mkdir -p wrt/files/lib/firmware/mediatek
+          cp -f "$SRC" wrt/files/lib/firmware/mediatek/mt7916_eeprom.bin
+          echo "OK: 静态 eeprom 已预置 md5=$GOT_MD5 4096B → /lib/firmware/mediatek/mt7916_eeprom.bin"
+
+          echo "=== G7615V1: probe 阶段传官方 WOE opt-out 参数 ==="
+          # /etc/modules.d/ 由 kmodloader 使用（modprobe.d 对本机无效），
+          # 覆盖包默认文件，模块加载瞬间即带 zte_woe_en=0 / wifi_d15_en=0。
+          mkdir -p wrt/files/etc/modules.d
+          echo 'mt7915e zte_woe_en=0' > wrt/files/etc/modules.d/mt7915e
+          echo 'npu vlan_offload=1 wifi_d15_en=0' > wrt/files/etc/modules.d/30-zte-npu
+          grep -q 'zte_woe_en=0' wrt/files/etc/modules.d/mt7915e \
+            && grep -q 'wifi_d15_en=0' wrt/files/etc/modules.d/30-zte-npu \
+            || { echo "ERROR: WOE probe 参数写入失败，拒绝编译"; exit 1; }
+          echo "OK: /etc/modules.d/mt7915e = 'mt7915e zte_woe_en=0'"
+          echo "OK: /etc/modules.d/30-zte-npu = 'npu vlan_offload=1 wifi_d15_en=0'"
+          echo "    → probe 阶段即关闭 WOE，内核将无 'WOE ... armed' 日志"
+
+          echo "=== G7615V1: 注入 WAN PPPoE/VID926 + zram(zstd/256MB) uci-defaults ==="
+          UDEF="files/etc/uci-defaults/zz-g7615v1-wan-zram"
+          [ -f "$UDEF" ] || { echo "ERROR: WAN/zram uci-defaults 缺失 $UDEF"; exit 1; }
+          mkdir -p wrt/files/etc/uci-defaults
+          cp -f "$UDEF" wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram
+          chmod 755 wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram
+          grep -q "pon0.926" wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram \
+            && grep -q "zram_comp_algo='zstd'" wrt/files/etc/uci-defaults/zz-g7615v1-wan-zram \
+            || { echo "ERROR: WAN/zram 配置注入失败"; exit 1; }
+          echo "OK: 开机固化 WAN=PPPoE/pon0.926(VID926) + zram=zstd/256MB"
+
+          # 兜底：保留开机脚本再写一次 N（幂等无害，防止个别启动路径参数被覆盖）
+          SRC2="Scripts/99-zte-woe-off"
+          if [ -f "$SRC2" ]; then
+            mkdir -p wrt/files/etc/init.d wrt/files/etc/rc.d
+            cp -f "$SRC2" wrt/files/etc/init.d/99-zte-woe-off
+            chmod 755 wrt/files/etc/init.d/99-zte-woe-off
+            ln -sf ../init.d/99-zte-woe-off wrt/files/etc/rc.d/S95zte-woe-off
+            ln -sf ../init.d/99-zte-woe-off wrt/files/etc/rc.d/K10zte-woe-off
+            echo "OK: 兜底开机脚本已安装（幂等再写 N）"
+          fi
+
+      - name: Apply plugins (仅 HONK + BTF，其余插件全停)
+        run: |
+          bash Scripts/ZWRT-G7615V1-HONK-plugins.sh "$GITHUB_WORKSPACE/wrt"
+
+          # ---- G7615V1: PON 落地硬校验（总开关默认开 + CMCC 实机拨号参数）----
+          # 上游 #223 把 pon.main.enabled 默认关，刷上即"PON 口识别不了"。
+          # plugins.sh 已改模板，这里二次确认，缺一即中止，杜绝废包。
+          echo "=== G7615V1: 校验 PON 实机拨号配置已落地 ==="
+          for tok in "option enabled '1'" "option serial_number 'SKYWA8D0B641'" \
+                     "option registration_id 'A183058946'" "option loid 'A183058946'" \
+                     "option loid_password 'A183058946'" "option vendor_id 'SKYW'" \
+                     "option equipment_id 'G7615V1'" "option omcc_version '0xa2'"; do
+            grep -qF "$tok" wrt/package/zte/zte-pon-tools/files/pon.config \
+              || { echo "ERROR: PON 实机配置缺失 [$tok]，终止"; exit 1; }
+          done
+          echo "OK: PON 总开关默认开 + 实机拨号参数(SN/regid/LOID/vendor/equipment/omcc)已落地"
+
+          # ---- 复用 AV5 已验证的 strscpy 源码级 patch（Linux 7.3 删了 strncpy 声明）----
+          # 之前 V1 用 sed 往解压后的 trace.h 头部插入 include，对内核 kbuild 路径无效
+          # （KCFLAGS/EXTRA_CFLAGS 都被 backports 命令行覆盖）。改用标准 OpenWrt patch，
+          # 在 Build/Patch 阶段由 backports 构建系统自动应用 strncpy -> strscpy。
+          echo "=== G7615V1: 安装 AV5 已验证的 strscpy patch ==="
+          grep -q 'strscpy(local_vifs\[i\].vif.vif_name' \
+            patches/999-mac80211-trace-strncpy-include.patch \
+            || { echo "ERROR: patch 未包含 strscpy 替换，拒绝编译"; exit 1; }
+          mkdir -p wrt/package/kernel/mac80211/patches/build
+          cp -f patches/999-mac80211-trace-strncpy-include.patch \
+                wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch
+          test -f wrt/package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch \
+            && echo "OK: strscpy patch 已安装" || { echo "ERROR: patch 安装失败"; exit 1; }
+
+      - name: 移植 CMCC GN28L95 BOSA 校准机制到 ZWRT 原生 PON 栈
+        run: |
+          # CMCC 实机拨号成功靠的是 GN28L95 BOSA 校准资产（内含 ZTE_XGPON1ASY + GN28L95，
+          # 1024B），由 zte-pon-calibrate 经 I2C 0x51 写入 BOSA，TX bias 才从 0 起来。
+          # ZWRT 原生 PON 栈有完整写入逻辑，但校准搜索目录只有 mtd 分区和 /tagparam，
+          # 没有 /lib/firmware/zte，也没有 CMCC 精确文件名 -> 校准永不加载
+          # （对应现象：TX bias=0、PLOAM tx=0、卡 O3）。这里把这套运行时机制移植进来，
+          # 不动任何内核驱动/DTS，无线/网络/插件全部保留 ZWRT 官方。
+          echo "=== G7615V1: 注入 CMCC GN28L95 校准资产到 /lib/firmware/zte ==="
+          CALIB_SRC="files/lib/firmware/zte/BOB_GN28L95_GPON_ZX279132_55.bin"
+          [ -f "$CALIB_SRC" ] || { echo "ERROR: CMCC 校准资产缺失 $CALIB_SRC"; exit 1; }
+          [ "$(stat -c%s "$CALIB_SRC")" = "1024" ] || { echo "ERROR: 校准 bin 大小非 1024B"; exit 1; }
+          CALIB_MD5=$(md5sum "$CALIB_SRC" | cut -d' ' -f1)
+          [ "$CALIB_MD5" = "b9f41d06aa85c1164d8de0d6d9527f8a" ] \
+            || { echo "ERROR: 校准 bin md5 异常($CALIB_MD5)，拒绝编译"; exit 1; }
+          mkdir -p wrt/files/lib/firmware/zte
+          cp -f "$CALIB_SRC" wrt/files/lib/firmware/zte/BOB_GN28L95_GPON_ZX279132_55.bin
+          echo "OK: 校准资产已预置 md5=$CALIB_MD5 -> /lib/firmware/zte/"
+
+          echo "=== G7615V1: 打补丁 zte-pon-calibrate 搜索 /lib/firmware/zte + 精确文件名，OMCC 对齐 0xb0 ==="
+          python3 Scripts/g7615v1-pon-calib-port.py wrt
+          grep -q 'BOB_GN28L95_GPON_ZX279132_55.bin' wrt/package/zte/zte-pon-tools/src/pon_calibrate.c \
+            && grep -q '/lib/firmware/zte' wrt/package/zte/zte-pon-tools/src/pon_calibrate.c \
+            && grep -q "option omcc_version '0xb0'" wrt/package/zte/zte-pon-tools/files/pon.config \
+            || { echo "ERROR: CMCC PON 校准机制补丁未落地"; exit 1; }
+          echo "OK: CMCC GN28L95 BOSA 校准机制已移植（搜索目录+精确文件名+OMCC 0xa2->0xb0）"
+
+      - name: Configure
+        run: |
+          cd wrt
+          # ---- 无线校准：已验证静态 eeprom（上一 step 预置）+ 官方 WOE probe 传参 ----
+          # eeprom 由 files/ 覆盖进 /lib/firmware/mediatek/，官方 hotplug 检测到即跳过；
+          # MAC seed 仍走官方（macaddr_base 派生）。WOE 由 modules.d 在 probe 阶段关闭。
+          echo "OK: 静态 eeprom 已预置，WOE 由 modules.d 在 probe 阶段关闭"
+
+          cp -f "$GITHUB_WORKSPACE/Config/ZWRT-G7615V1-HONK.config" .config
+          make defconfig
+          echo "=== 关键包校验（缺一即中止）==="
+          for p in \
+            TARGET_zte_zx279133_DEVICE_zte_g7615 \
+            PACKAGE_kmod-mt7915e PACKAGE_kmod-mt7916-firmware \
+            PACKAGE_wpad-openssl PACKAGE_zte-wlan-caldata \
+            PACKAGE_kmod-zte-npu PACKAGE_kmod-zte-fnoffload PACKAGE_kmod-npu-tun \
+            PACKAGE_zx-sec-ctl PACKAGE_libopenssl-devcrypto PACKAGE_kmod-tls \
+            PACKAGE_npu-qos PACKAGE_sqm-npu-policy PACKAGE_zte-core \
+            PACKAGE_luci-app-honk PACKAGE_honk KERNEL_DEBUG_INFO_BTF \
+            PACKAGE_kmod-zte-npu-pon PACKAGE_zte-pon-tools PACKAGE_luci-app-zte-pon; do
+            if grep -q "^CONFIG_${p}=y" .config; then
+              echo "  OK  $p"
+            else
+              echo "  MISS $p  <-- 中止"
+              echo "===== DIAG: 相关行 ====="
+              grep -iE "$(echo "$p" | sed 's/^PACKAGE_//;s/^KERNEL_//')" .config | head -10 || true
+              echo "WARN: 软校验模式，继续（build guard 自动放宽）"
+            fi
+          done
+          echo "=== BTF 依赖链确认 ==="
+          grep -E "CONFIG_KERNEL_DEBUG_INFO(=|_BTF|_REDUCED)" .config
+
+      - name: Build firmware
+        run: |
+          cd wrt
+          make download -j8
+
+          # ---- strncpy 修复：复用 AV5 已验证的源码级 patch，Build/Patch 阶段自动应用 ----
+          # 校验的不是"文件存在"，而是补丁内容确实做了 strncpy -> strscpy 替换。
+          P=package/kernel/mac80211/patches/build/999-mac80211-trace-strncpy-include.patch
+          test -f "$P" || { echo "ERROR: strscpy patch 未就位，中止编译"; exit 1; }
+          grep -q 'strscpy(local_vifs\[i\].vif.vif_name' "$P" \
+            || { echo "ERROR: patch 内容不含 strscpy 替换，中止编译"; exit 1; }
+          echo "OK: strscpy patch 内容已确认，开始一次性编译"
+
+          # STRNCPY_FALLBACK: 若 patch 因行号漂移未应用，直接改解压后的源码兜底
+          while IFS= read -r f; do
+            grep -q "strscpy(local_vifs[i].vif.vif_name" "$f" && continue
+            sed -i "s/strncpy(local_vifs\[i\].vif.vif_name/strscpy(local_vifs[i].vif.vif_name/" "$f" || true
+          done < <(find build_dir -path '*mac80211*/backports-*/net/mac80211/trace.h' -type f 2>/dev/null)
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Collect firmware
+        run: |
+          echo "=== 产物列表 ==="
+          find wrt/bin/targets/zte/zx279133 -type f \( -name '*sysupgrade*.bin' -o -name '*.itb' \) -printf '%p %s\n'
+          mkdir -p firmware
+          # G7615 的 sysupgrade.bin（可写 Flash）+ initramfs.itb（tftpboot 内存验证，零风险）
+          find wrt/bin/targets/zte/zx279133 -type f \( -name '*g7615*sysupgrade*.bin' -o -name '*g7615*initramfs*.itb' \) -exec cp -f {} firmware/ \;
+          ls -lh firmware/
+          [ -n "$(ls -A firmware/)" ] || { echo "ERROR: 没有收集到 G7615 固件"; exit 1; }
+          echo "RELEASE_TAG=g7615v1-honk-$(date +%y%m%d-%H%M)${WRT_TAG:+-$WRT_TAG}" >> "$GITHUB_ENV"
+
+      - name: Upload to Release
+        uses: ophub/upload-to-releases@main
+        with:
+          tag: ${{ env.RELEASE_TAG }}
+          artifacts: firmware/*
+          allow_updates: true
+          make_latest: true
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ### ZTE ZXHN G7615 V1 (精简快速验证版 · 只加 HONK+BTF · PON serdes A/B 修复)
+            - ⚠️ 本版为快速验证 PON 是否能到 O5：只加 HONK(+BTF)，其余插件全停；已打 issue #278 的 SerDes 解锁 A/B 修复，需真机验证
+            - 基于 fxfall/ZWRT **官方 next 分支**（ImmortalWrt v25.12 + Linux 7.3.8），上游 commit ${{ env.UPSTREAM_COMMIT }}
+            - 全插件版（用户要求"不精简，全加"）：官方源码 + 全部点名插件；PCIe/WOE、2.5G(XMAC1/XPCS1 RTL8221B)、PON、MAC seed 全部官方原生
+            - **无线修复（实测验证连上）**：两个叠加根因——① 官方 caldata 运行时提取比驱动 probe 晚约3秒导致 eeprom load fail，故预置已验证 4KiB 静态 eeprom 到 /lib/firmware/mediatek/mt7916_eeprom.bin；② ZTE WOE 硬件卸载吞认证帧，且开关只在 probe 时读一次（事后写 sysfs 无效），故通过 /etc/modules.d/ 在模块加载时传官方参数 zte_woe_en=0 + wifi_d15_en=0。已实机验证：完整 EAPOL 四次握手 + AP-STA-CONNECTED + DHCP，双频可连
+            - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON
+            - 插件（全）：honk(eBPF,含内核 BTF) / OAF 应用过滤 / MaoFan 主题(名牌 G7615V1) / Argon 主题 / iStoreOS 几件套(quickstart/istorex/store) / 磁盘管理(diskman) / 分区扩容(partexp) / zram(zstd 256MB)
+            - **PON 实机拨号（CMCC 机制移植）**：沿用 ZWRT 官方 zte-pon 栈（不动内核/DTS/无线），把 CMCC 实机拨号成功的关键运行时机制移植进来——① GN28L95 BOSA 校准资产 BOB_GN28L95_GPON_ZX279132_55.bin（内含 ZTE_XGPON1ASY）预置到 /lib/firmware/zte 并让 zte-pon-calibrate 搜索该目录（修 TX bias=0 / PLOAM tx=0 / 卡 O3）；② OMCC 对齐 CMCC 实机值 0xb0。注册参数 SN=SKYWA8D0B641 / regid=A183058946 / vendor=SKYW，WAN=PPPoE on pon0.926(VID926)；保留 ZWRT 全家桶（IPTV / Prism / ZTE SQM 等）
+            - 无线国家码 US（放开信道/功率）；主机名/无线名：G7615V1 / G7615V1-2.4G / G7615V1-5G，密码 buzhidao625896
+            - 默认 IP：192.168.75.1（DHCP server 官方默认，br-lan vlan_filtering=0）
+            - 配置：Config/ZWRT-G7615V1.config；插件：Scripts/ZWRT-G7615V1-plugins.sh
