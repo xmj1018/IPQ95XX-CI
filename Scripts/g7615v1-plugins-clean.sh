@@ -6,7 +6,7 @@
 #      strncpy/KERNEL_SIZE/DHCP注入 全部不做，官方源码已修复，群里裸编即用）。
 # 本脚本只做两件事：
 #   A) 用官方源安装用户点名插件
-#   B) 写入用户指定的出厂默认值（IP/SSID/密码/国家码/信道/名牌）
+#   B) 写入用户指定的出厂默认值（IP/SSID/密码/国家码/信道/名牌/语言代码）
 # 用法：g7615v1-plugins-clean.sh <ZWRT源码目录>
 # ============================================================
 set -euo pipefail
@@ -181,5 +181,21 @@ if [ -n "$ONU_NET" ]; then
 else
   echo "WARN: 未找到 99-zte-onu-network，LAN IP 走官方默认"
 fi
+
+# --- B7) 修正 LuCI 语言代码 zh_cn -> zh-cn ---
+# ZWRT 出厂脚本 98-sr1010-defaults 写死 luci.main.lang='zh_cn'(下划线,老版代码)，
+# 但新版 JS LuCI 的语言代码与所有 *.lmo 均为 zh-cn(连字符)，翻译端点按 *.${lang}.lmo
+# 匹配不到 -> 返回空字典 -> HONK 等所有走 _() 的页面显示英文原文(中英混杂)。
+# 这里把所有 uci-defaults 里的 zh_cn 出厂种子改成 zh-cn，出厂即全中文。
+LANG_FIXED=0
+for f in $(find target/linux package/base-files -path '*/uci-defaults/*' -type f 2>/dev/null); do
+  if grep -q "luci\.main\.lang='zh_cn'" "$f" 2>/dev/null; then
+    sed -i "s/luci\.main\.lang='zh_cn'/luci.main.lang='zh-cn'/g" "$f"
+    grep -q "luci\.main\.lang='zh-cn'" "$f" && LANG_FIXED=$((LANG_FIXED+1)) && echo "  修正: $f"
+  fi
+done
+[ "$LANG_FIXED" -ge 1 ] \
+  && echo "OK: LuCI 语言代码 zh_cn->zh-cn (修正 $LANG_FIXED 处出厂脚本，出厂全中文)" \
+  || echo "WARN: 未找到 zh_cn 语言种子，官方可能已修，跳过"
 
 echo "=== G7615V1 FULL: 插件与出厂配置完成（零移植补丁）==="
