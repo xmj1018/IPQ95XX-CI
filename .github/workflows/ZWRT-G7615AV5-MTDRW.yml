@@ -46,8 +46,10 @@ jobs:
           aarch64-linux-gnu-gcc -std=gnu11 -O2 -fno-pie -nostdinc \
             -DMODULE -D__KERNEL__ \
             -DKBUILD_BASENAME='"mtd_rw"' -DKBUILD_MODNAME='"mtd_rw"' \
-            -I$K/include -I$K/include/generated \
             -I$K/arch/arm64/include -I$K/arch/arm64/include/generated \
+            -I$K/include -I$K/include/generated \
+            -I$K/arch/arm64/include/uapi -I$K/arch/arm64/include/generated/uapi \
+            -I$K/include/uapi -I$K/include/generated/uapi \
             -isystem "$GCCINC" \
             -include $K/include/linux/kconfig.h \
             -include $K/include/generated/autoconf.h \
