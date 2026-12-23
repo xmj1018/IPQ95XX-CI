@@ -42,11 +42,14 @@ jobs:
         run: |
           cd $GITHUB_WORKSPACE
           K=linux-7.3.10
-          aarch64-linux-gnu-gcc -std=gnu11 -O2 -fno-pie \
+          GCCINC=$(aarch64-linux-gnu-gcc -print-file-name=include)
+          aarch64-linux-gnu-gcc -std=gnu11 -O2 -fno-pie -nostdinc \
             -DMODULE -D__KERNEL__ \
             -DKBUILD_BASENAME='"mtd_rw"' -DKBUILD_MODNAME='"mtd_rw"' \
-            -I$K/include -I$K/arch/arm64/include \
-            -I$K/include/generated -I$K/arch/arm64/include/generated \
+            -I$K/include -I$K/include/generated \
+            -I$K/arch/arm64/include -I$K/arch/arm64/include/generated \
+            -isystem "$GCCINC" \
+            -include $K/include/linux/kconfig.h \
             -include $K/include/generated/autoconf.h \
             -c mtd-rw/mtd-rw.c -o mtd-rw/mtd-rw.o
           aarch64-linux-gnu-ld -r -o mtd-rw/mtd-rw.ko mtd-rw/mtd-rw.o
