@@ -55,7 +55,7 @@ jobs:
           # Use pure kbuild driver Makefile (no redundant custom `modules:` target)
           printf 'obj-m += mtd-rw.o\n' > Makefile
           export CONFIG_MTD=y
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10
+          make -C $GITHUB_WORKSPACE/linux-7.3.10 M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules
           file mtd-rw.ko
           strings mtd-rw.ko | grep -E '^vermagic=' || true
           strings mtd-rw.ko | grep -E '^depends=' || true
