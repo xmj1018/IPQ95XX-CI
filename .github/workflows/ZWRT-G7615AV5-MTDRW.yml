@@ -1,0 +1,54 @@
+name: Build mtd-rw.ko for ZWRT 7.3.10 (official jclehner/mtd-rw + Linux 7.3.10)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install ARM64 cross toolchain and kernel build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            make flex bison libssl-dev bc python3 xz-utils curl
+
+      - name: Clone official mtd-rw source
+        run: |
+          git clone --depth 1 https://github.com/jclehner/mtd-rw.git
+          cd mtd-rw
+          git log -1 --format='MTD_RW_HEAD %H %ad %s' --date=iso
+
+      - name: Fetch official Linux 7.3.10 kernel tree (matching ZWRT 7.3.10)
+        run: |
+          curl -fsSL https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.10.tar.xz -o linux-7.3.10.tar.xz
+          tar -xf linux-7.3.10.tar.xz
+          cd linux-7.3.10
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
+          scripts/config --disable CONFIG_LOCALVERSION_AUTO
+          scripts/config --set-str CONFIG_LOCALVERSION ""
+          scripts/config --enable CONFIG_MODULES
+          scripts/config --enable CONFIG_MODULE_UNLOAD
+          scripts/config --enable CONFIG_SMP
+          scripts/config --disable CONFIG_PREEMPT_NONE
+          scripts/config --disable CONFIG_PREEMPT_VOLUNTARY
+          scripts/config --enable CONFIG_PREEMPT
+          scripts/config --disable CONFIG_MODVERSIONS
+          scripts/config --enable CONFIG_MTD
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- prepare scripts
+
+      - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
+        run: |
+          cd mtd-rw
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10 CONFIG_MTD=y
+          file mtd-rw.ko
+          strings mtd-rw.ko | grep -E '^vermagic=' || true
+          strings mtd-rw.ko | grep -E '^depends=' || true
+          sha256sum mtd-rw.ko
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtd-rw-ko-zwrt-7.3.10
+          path: mtd-rw/mtd-rw.ko
