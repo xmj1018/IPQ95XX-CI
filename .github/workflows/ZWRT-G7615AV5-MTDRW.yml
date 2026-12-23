@@ -41,8 +41,13 @@ jobs:
       - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
         run: |
           cd mtd-rw
+          # Target kernel has CONFIG_MODVERSIONS=n (vermagic=7.3.10 SMP preempt mod_unload aarch64).
+          # Provide the exported symbol table for the 4 symbols mtd-rw references so modpost
+          # links mtd-rw.ko normally without building the whole vmlinux tree.
+          printf '0x00000000\tget_mtd_device\tdrivers/mtd/mtdcore\tEXPORT_SYMBOL\n0x00000000\tput_mtd_device\tdrivers/mtd/mtdcore\tEXPORT_SYMBOL\n0x00000000\t_printk\tkernel/printk/printk\tEXPORT_SYMBOL\n0x00000000\tparam_ops_bool\tkernel/params\tEXPORT_SYMBOL\n' \
+            > $GITHUB_WORKSPACE/linux-7.3.10/Module.symvers
           export CONFIG_MTD=y
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10 CONFIG_MTD=y KBUILD_MODPOST_WARN=1
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10 CONFIG_MTD=y
           file mtd-rw.ko
           strings mtd-rw.ko | grep -E '^vermagic=' || true
           strings mtd-rw.ko | grep -E '^depends=' || true
