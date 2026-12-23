@@ -1,4 +1,4 @@
-name: Build mtd-rw.ko for ZWRT 7.3.10 (official jclehner/mtd-rw + Linux 7.3.10)
+name: Build mtd-rw.ko against official ZWRT 7.3.10 kernel headers
 
 on:
   workflow_dispatch:
@@ -7,11 +7,12 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Install ARM64 cross toolchain and kernel build deps
+      - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-            make flex bison libssl-dev bc python3 xz-utils curl
+            make flex bison libssl-dev bc python3 xz-utils curl git gawk unzip \
+            libncurses-dev libelf-dev dwarves rsync file
 
       - name: Clone official mtd-rw source
         run: |
@@ -19,58 +20,43 @@ jobs:
           cd mtd-rw
           git log -1 --format='MTD_RW_HEAD %H %ad %s' --date=iso
 
-      - name: Fetch official Linux 7.3.10 kernel tree
+      - name: Clone official ZWRT source and prepare patched 7.3.10 kernel tree
         run: |
-          curl -fsSL https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.10.tar.xz -o linux-7.3.10.tar.xz
-          tar -xf linux-7.3.10.tar.xz
+          git clone --depth 1 https://github.com/fxfall/ZWRT.git zwrt
+          cd zwrt
+          git log -1 --format='ZWRT_HEAD %H %ad %s' --date=iso
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          printf 'CONFIG_TARGET_zte=y\nCONFIG_TARGET_zte_zx279133=y\n' > .config
+          make defconfig
+          make target/linux/prepare
+          find build_dir -maxdepth 4 -type d -name 'linux-7.3.10' | tee $GITHUB_WORKSPACE/_kdir.txt
 
-      - name: Build minimal arm64 kernel to generate genuine Module.symvers
-        working-directory: linux-7.3.10
+      - name: Build genuine Module.symvers from ZWRT patched kernel
         run: |
+          KDIR=$(head -1 _kdir.txt)
+          echo "KDIR=$KDIR"
+          cd "$KDIR"
           export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
-          make tinyconfig
-          scripts/config --disable CONFIG_LOCALVERSION_AUTO
-          scripts/config --set-str CONFIG_LOCALVERSION ""
-          scripts/config --enable CONFIG_64BIT
-          scripts/config --enable CONFIG_SMP
-          scripts/config --disable CONFIG_PREEMPT_NONE
-          scripts/config --disable CONFIG_PREEMPT_VOLUNTARY
-          scripts/config --enable CONFIG_PREEMPT
-          scripts/config --enable CONFIG_MODULES
-          scripts/config --enable CONFIG_MODULE_UNLOAD
-          scripts/config --disable CONFIG_MODVERSIONS
-          scripts/config --enable CONFIG_MTD
-          scripts/config --enable CONFIG_PRINTK
-          scripts/config --enable CONFIG_SYSFS
-          scripts/config --enable CONFIG_PROC_FS
           make olddefconfig
           grep -E '^CONFIG_(MODULES|MODULE_UNLOAD|MTD|PREEMPT|SMP|MODVERSIONS|LOCALVERSION)=' .config || true
           make -j$(nproc) vmlinux
           test -s vmlinux.symvers
           cp vmlinux.symvers Module.symvers
           grep -E 'get_mtd_device|put_mtd_device|_printk|param_ops_bool' Module.symvers
-          echo "=== Makefile 2155-2166 ==="
-          sed -n '2155,2166p' Makefile
-          echo "=== Makefile.modpost 140-152 ==="
-          sed -n '140,152p' scripts/Makefile.modpost
 
-      - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
+      - name: Build mtd-rw.ko against ZWRT patched kernel
         run: |
-          cd $GITHUB_WORKSPACE
-          K=linux-7.3.10
+          KDIR=$GITHUB_WORKSPACE/$(head -1 _kdir.txt)
           cd mtd-rw
           printf 'obj-m += mtd-rw.o\n' > Makefile
           export CONFIG_MTD=y
-          make -C $GITHUB_WORKSPACE/$K M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules || true
-          echo "=== files after kbuild ==="
-          ls -la
+          make -C "$KDIR" M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules || true
           test -s mtd-rw.mod.c
-          make -C $GITHUB_WORKSPACE/$K M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- mtd-rw.mod.o
-          test -s mtd-rw.mod.o
+          make -C "$KDIR" M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- mtd-rw.mod.o
           aarch64-linux-gnu-ld -r -o mtd-rw.ko mtd-rw.o mtd-rw.mod.o
           file mtd-rw.ko
-          strings mtd-rw.ko | grep -E '^vermagic=' || true
-          strings mtd-rw.ko | grep -E '^depends=' || true
+          strings mtd-rw.ko | grep -iE 'vermagic|depends|license' || true
           sha256sum mtd-rw.ko
 
       - name: Upload artifact
