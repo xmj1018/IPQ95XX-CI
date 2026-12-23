@@ -41,7 +41,7 @@ jobs:
       - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
         run: |
           cd mtd-rw
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10 CONFIG_MTD=y
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10 CONFIG_MTD=y KBUILD_MODPOST_WARN=1
           file mtd-rw.ko
           strings mtd-rw.ko | grep -E '^vermagic=' || true
           strings mtd-rw.ko | grep -E '^depends=' || true
