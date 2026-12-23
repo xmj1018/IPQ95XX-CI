@@ -19,7 +19,7 @@ jobs:
           cd mtd-rw
           git log -1 --format='MTD_RW_HEAD %H %ad %s' --date=iso
 
-      - name: Fetch official Linux 7.3.10 kernel tree (matching ZWRT 7.3.10)
+      - name: Fetch official Linux 7.3.10 kernel headers (matching ZWRT 7.3.10)
         run: |
           curl -fsSL https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.10.tar.xz -o linux-7.3.10.tar.xz
           tar -xf linux-7.3.10.tar.xz
@@ -37,17 +37,23 @@ jobs:
           scripts/config --enable CONFIG_MTD
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- prepare scripts
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) vmlinux
 
       - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
         run: |
-          cd mtd-rw
-          export CONFIG_MTD=y
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10 CONFIG_MTD=y
-          file mtd-rw.ko
-          strings mtd-rw.ko | grep -E '^vermagic=' || true
-          strings mtd-rw.ko | grep -E '^depends=' || true
-          sha256sum mtd-rw.ko
+          cd $GITHUB_WORKSPACE
+          K=linux-7.3.10
+          aarch64-linux-gnu-gcc -std=gnu11 -O2 -fno-pie \
+            -DMODULE -D__KERNEL__ \
+            -DKBUILD_BASENAME='"mtd_rw"' -DKBUILD_MODNAME='"mtd_rw"' \
+            -I$K/include -I$K/arch/arm64/include \
+            -I$K/include/generated -I$K/arch/arm64/include/generated \
+            -include $K/include/generated/autoconf.h \
+            -c mtd-rw/mtd-rw.c -o mtd-rw/mtd-rw.o
+          aarch64-linux-gnu-ld -r -o mtd-rw/mtd-rw.ko mtd-rw/mtd-rw.o
+          file mtd-rw/mtd-rw.ko
+          strings mtd-rw/mtd-rw.ko | grep -E '^vermagic=' || true
+          strings mtd-rw/mtd-rw.ko | grep -E '^ depends=' || true
+          sha256sum mtd-rw/mtd-rw.ko
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
