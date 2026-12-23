@@ -65,22 +65,21 @@ jobs:
           echo "=== files after kbuild ==="
           ls -la
           if [ ! -f mtd-rw.mod.c ]; then
-            cat > mtd-rw.mod.c <<'EOF'
-#include <linux/module.h>
-#include <linux/vermagic.h>
-#include <linux/compiler.h>
-MODULE_INFO(vermagic, VERMAGIC_STRING);
-MODULE_INFO(name, KBUILD_MODNAME);
-__visible struct module __this_module
-__section(".gnu.linkonce.this_module") = {
-    .name = KBUILD_MODNAME,
-    .init = init_module,
-#ifdef CONFIG_MODULE_UNLOAD
-    .exit = cleanup_module,
-#endif
-    .arch = MODULE_ARCH_INIT,
-};
-EOF
+            printf '%s\n' \
+              '#include <linux/module.h>' \
+              '#include <linux/vermagic.h>' \
+              '#include <linux/compiler.h>' \
+              'MODULE_INFO(vermagic, VERMAGIC_STRING);' \
+              'MODULE_INFO(name, KBUILD_MODNAME);' \
+              '__visible struct module __this_module' \
+              '__section(".gnu.linkonce.this_module") = {' \
+              '    .name = KBUILD_MODNAME,' \
+              '    .init = init_module,' \
+              '#ifdef CONFIG_MODULE_UNLOAD' \
+              '    .exit = cleanup_module,' \
+              '#endif' \
+              '    .arch = MODULE_ARCH_INIT,' \
+              '};' > mtd-rw.mod.c
           fi
           GCCINC=$(aarch64-linux-gnu-gcc -print-file-name=include)
           aarch64-linux-gnu-gcc -std=gnu11 -O2 -fno-pie -nostdinc \
