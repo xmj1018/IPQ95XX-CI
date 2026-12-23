@@ -64,38 +64,9 @@ jobs:
           make -C $GITHUB_WORKSPACE/$K M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules || true
           echo "=== files after kbuild ==="
           ls -la
-          if [ ! -f mtd-rw.mod.c ]; then
-            printf '%s\n' \
-              '#include <linux/module.h>' \
-              '#include <linux/vermagic.h>' \
-              '#include <linux/compiler.h>' \
-              'MODULE_INFO(vermagic, VERMAGIC_STRING);' \
-              'MODULE_INFO(name, KBUILD_MODNAME);' \
-              '__visible struct module __this_module' \
-              '__section(".gnu.linkonce.this_module") = {' \
-              '    .name = KBUILD_MODNAME,' \
-              '    .init = init_module,' \
-              '#ifdef CONFIG_MODULE_UNLOAD' \
-              '    .exit = cleanup_module,' \
-              '#endif' \
-              '    .arch = MODULE_ARCH_INIT,' \
-              '};' > mtd-rw.mod.c
-          fi
-          GCCINC=$(aarch64-linux-gnu-gcc -print-file-name=include)
-          aarch64-linux-gnu-gcc -std=gnu11 -O2 -fno-pie -nostdinc \
-            -DMODULE -D__KERNEL__ \
-            -DKBUILD_BASENAME='"mtd_rw"' -DKBUILD_MODNAME='"mtd_rw"' \
-            -I$GITHUB_WORKSPACE/$K/arch/arm64/include \
-            -I$GITHUB_WORKSPACE/$K/arch/arm64/include/generated \
-            -I$GITHUB_WORKSPACE/$K/include -I$GITHUB_WORKSPACE/$K/include/generated \
-            -I$GITHUB_WORKSPACE/$K/arch/arm64/include/uapi \
-            -I$GITHUB_WORKSPACE/$K/arch/arm64/include/generated/uapi \
-            -I$GITHUB_WORKSPACE/$K/include/uapi \
-            -I$GITHUB_WORKSPACE/$K/include/generated/uapi \
-            -isystem "$GCCINC" \
-            -include $GITHUB_WORKSPACE/$K/include/linux/kconfig.h \
-            -include $GITHUB_WORKSPACE/$K/include/generated/autoconf.h \
-            -c mtd-rw.mod.c -o mtd-rw.mod.o
+          test -s mtd-rw.mod.c
+          make -C $GITHUB_WORKSPACE/$K M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- mtd-rw.mod.o
+          test -s mtd-rw.mod.o
           aarch64-linux-gnu-ld -r -o mtd-rw.ko mtd-rw.o mtd-rw.mod.o
           file mtd-rw.ko
           strings mtd-rw.ko | grep -E '^vermagic=' || true
