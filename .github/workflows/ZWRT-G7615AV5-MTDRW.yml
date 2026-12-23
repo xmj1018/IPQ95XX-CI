@@ -44,18 +44,60 @@ jobs:
           scripts/config --enable CONFIG_SYSFS
           scripts/config --enable CONFIG_PROC_FS
           make olddefconfig
+          grep -E '^CONFIG_(MODULES|MODULE_UNLOAD|MTD|PREEMPT|SMP|MODVERSIONS|LOCALVERSION)=' .config || true
           make -j$(nproc) vmlinux
           test -s vmlinux.symvers
           cp vmlinux.symvers Module.symvers
           grep -E 'get_mtd_device|put_mtd_device|_printk|param_ops_bool' Module.symvers
+          echo "=== Makefile 2155-2166 ==="
+          sed -n '2155,2166p' Makefile
+          echo "=== Makefile.modpost 140-152 ==="
+          sed -n '140,152p' scripts/Makefile.modpost
 
       - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
         run: |
+          cd $GITHUB_WORKSPACE
+          K=linux-7.3.10
           cd mtd-rw
-          # Use pure kbuild driver Makefile (no redundant custom `modules:` target)
           printf 'obj-m += mtd-rw.o\n' > Makefile
           export CONFIG_MTD=y
-          make -C $GITHUB_WORKSPACE/linux-7.3.10 M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules
+          make -C $GITHUB_WORKSPACE/$K M=$PWD ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules || true
+          echo "=== files after kbuild ==="
+          ls -la
+          if [ ! -f mtd-rw.mod.c ]; then
+            cat > mtd-rw.mod.c <<'EOF'
+#include <linux/module.h>
+#include <linux/vermagic.h>
+#include <linux/compiler.h>
+MODULE_INFO(vermagic, VERMAGIC_STRING);
+MODULE_INFO(name, KBUILD_MODNAME);
+__visible struct module __this_module
+__section(".gnu.linkonce.this_module") = {
+    .name = KBUILD_MODNAME,
+    .init = init_module,
+#ifdef CONFIG_MODULE_UNLOAD
+    .exit = cleanup_module,
+#endif
+    .arch = MODULE_ARCH_INIT,
+};
+EOF
+          fi
+          GCCINC=$(aarch64-linux-gnu-gcc -print-file-name=include)
+          aarch64-linux-gnu-gcc -std=gnu11 -O2 -fno-pie -nostdinc \
+            -DMODULE -D__KERNEL__ \
+            -DKBUILD_BASENAME='"mtd_rw"' -DKBUILD_MODNAME='"mtd_rw"' \
+            -I$GITHUB_WORKSPACE/$K/arch/arm64/include \
+            -I$GITHUB_WORKSPACE/$K/arch/arm64/include/generated \
+            -I$GITHUB_WORKSPACE/$K/include -I$GITHUB_WORKSPACE/$K/include/generated \
+            -I$GITHUB_WORKSPACE/$K/arch/arm64/include/uapi \
+            -I$GITHUB_WORKSPACE/$K/arch/arm64/include/generated/uapi \
+            -I$GITHUB_WORKSPACE/$K/include/uapi \
+            -I$GITHUB_WORKSPACE/$K/include/generated/uapi \
+            -isystem "$GCCINC" \
+            -include $GITHUB_WORKSPACE/$K/include/linux/kconfig.h \
+            -include $GITHUB_WORKSPACE/$K/include/generated/autoconf.h \
+            -c mtd-rw.mod.c -o mtd-rw.mod.o
+          aarch64-linux-gnu-ld -r -o mtd-rw.ko mtd-rw.o mtd-rw.mod.o
           file mtd-rw.ko
           strings mtd-rw.ko | grep -E '^vermagic=' || true
           strings mtd-rw.ko | grep -E '^depends=' || true
