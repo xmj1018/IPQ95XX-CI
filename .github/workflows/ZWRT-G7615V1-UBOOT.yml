@@ -1,0 +1,44 @@
+name: ZWRT G7615V1 U-Boot (official latest)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install ARM64 cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu make python3
+
+      - name: Clone official zwrt-uboot main (latest)
+        run: |
+          git clone --depth 1 https://github.com/fxfall/zwrt-uboot.git zwrt-uboot
+          cd zwrt-uboot
+          git log -1 --format='OFFICIAL_HEAD %H %ad %s' --date=iso
+
+      - name: Build zte_g7615 (G7615V1 / ZX279132) U-Boot + installer
+        working-directory: zwrt-uboot
+        env:
+          CROSS_COMPILE: aarch64-linux-gnu-
+          STRIP: aarch64-linux-gnu-strip
+        run: |
+          make O=out/build_g7615 zte_g7615_defconfig
+          make O=out/build_g7615 -j$(nproc) u-boot.bin
+          out/build_g7615/tools/mkimage -A arm64 -O u-boot -T standalone -C none \
+            -a 0x81000000 -e 0x81000000 -n "ZWRT-2026.10-g7615" \
+            -d out/build_g7615/u-boot.bin out/u-boot-zwrt-g7615.uimg
+          ./tools/zwrt_zte/build_installer.sh --board g7615 --cc aarch64-linux-gnu-gcc \
+            out/u-boot-zwrt-g7615.uimg out/zwrt-uboot-install-g7615
+          python3 tools/zwrt_zte/test_zwrt_uboot_host.py out/u-boot-zwrt-g7615.uimg
+          sha256sum out/u-boot-zwrt-g7615.uimg out/zwrt-uboot-install-g7615
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zwrt-g7615v1-uboot-latest
+          path: |
+            zwrt-uboot/out/u-boot-zwrt-g7615.uimg
+            zwrt-uboot/out/zwrt-uboot-install-g7615
+            zwrt-uboot/out/build_g7615/u-boot.bin
