@@ -52,6 +52,8 @@ jobs:
       - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
         run: |
           cd mtd-rw
+          # Use pure kbuild driver Makefile (no redundant custom `modules:` target)
+          printf 'obj-m += mtd-rw.o\n' > Makefile
           export CONFIG_MTD=y
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=$GITHUB_WORKSPACE/linux-7.3.10
           file mtd-rw.ko
