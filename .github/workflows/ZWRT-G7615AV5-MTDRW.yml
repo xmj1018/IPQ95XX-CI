@@ -34,10 +34,20 @@ jobs:
 
       - name: Build genuine Module.symvers from ZWRT patched kernel
         run: |
-          KDIR=$(head -1 _kdir.txt)
+          KDIR=$GITHUB_WORKSPACE/zwrt/$(head -1 _kdir.txt)
           echo "KDIR=$KDIR"
           cd "$KDIR"
           export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          scripts/config --disable CONFIG_LOCALVERSION_AUTO
+          scripts/config --set-str CONFIG_LOCALVERSION ""
+          scripts/config --enable CONFIG_SMP
+          scripts/config --disable CONFIG_PREEMPT_NONE
+          scripts/config --disable CONFIG_PREEMPT_VOLUNTARY
+          scripts/config --enable CONFIG_PREEMPT
+          scripts/config --disable CONFIG_MODVERSIONS
+          scripts/config --enable CONFIG_MODULES
+          scripts/config --enable CONFIG_MODULE_UNLOAD
+          scripts/config --enable CONFIG_MTD
           make olddefconfig
           grep -E '^CONFIG_(MODULES|MODULE_UNLOAD|MTD|PREEMPT|SMP|MODVERSIONS|LOCALVERSION)=' .config || true
           make -j$(nproc) vmlinux
@@ -47,7 +57,7 @@ jobs:
 
       - name: Build mtd-rw.ko against ZWRT patched kernel
         run: |
-          KDIR=$GITHUB_WORKSPACE/$(head -1 _kdir.txt)
+          KDIR=$GITHUB_WORKSPACE/zwrt/$(head -1 _kdir.txt)
           cd mtd-rw
           printf 'obj-m += mtd-rw.o\n' > Makefile
           export CONFIG_MTD=y
