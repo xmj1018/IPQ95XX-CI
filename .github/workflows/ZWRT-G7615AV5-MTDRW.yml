@@ -45,7 +45,8 @@ jobs:
           scripts/config --enable CONFIG_PROC_FS
           make olddefconfig
           make -j$(nproc) vmlinux
-          test -s Module.symvers
+          test -s vmlinux.symvers
+          cp vmlinux.symvers Module.symvers
           grep -E 'get_mtd_device|put_mtd_device|_printk|param_ops_bool' Module.symvers
 
       - name: Build mtd-rw.ko (vermagic 7.3.10 SMP preempt mod_unload aarch64)
