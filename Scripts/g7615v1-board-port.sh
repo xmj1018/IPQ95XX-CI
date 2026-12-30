@@ -20,7 +20,7 @@ echo "=== [g7615v1-board-port] ROOT=$ROOT ==="
 [ -d "$DTS_DIR" ] || { echo "ERROR: 基座无 zx279131/dts，仓库选错了"; exit 1; }
 
 # ---------- 1) G7615V1 DTS ----------
-# 全部硬件参数来自 ZWRT next 的 zx279132-zte-g7615.dts（实机验证，对齐 M6.16-OPEN
+# 全部硬件参数来自 ZWRT master 的 zx279132-zte-g7615.dts（实机验证，对齐 M6.16-OPEN
 # prod-single-104 分区）。GPIO 用 czgh dtsi 的 &gpio0 全局编号：ZX27913x 的 GPIO
 # 是单控制器全局编号，bank.pin -> global = bank*32 + pin（gpio3.2=98, gpio1.13=45...）
 # PON/BOSA 用 czgh 的 &pon + semtech BOSA 绑定（能拨号的官方栈），不是 ZWRT 私有 &pon_port。
@@ -28,7 +28,7 @@ cat > "$DTS_DIR/zx279131-zte-g7615.dts" <<'DTS'
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * ZTE ZXHN G7615 V1 (ZX279132, project-132SG) — CU/CT/CMCC 通用
- * 硬件参数移植自 ZWRT next zx279132-zte-g7615.dts（实机验证）：
+ * 硬件参数移植自 ZWRT master zx279132-zte-g7615.dts（实机验证）：
  *   - SoC ZX279132 / 512MiB DDR / Syzygy M6.16 prod-single-104 分区
  *   - MT7976CN+MT7916AN (PCIe0/1, 0-CPU WOE) / RTL8221B 2.5G (lan1)
  *   - GN28L95 BOSA on i2c0, 多协议 PON
