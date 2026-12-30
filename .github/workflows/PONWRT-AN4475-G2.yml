@@ -331,7 +331,7 @@ jobs:
             if grep -q 'pon_drivers|pon_userspace|honk|kenzok8' "$BF_MAKEFILE"; then
               echo "already patched"
             else
-              awk '/FeedSourcesAppendAPK.*distfeeds\.list/ && !d {print $0 "; sed -i -E '\''/\\/(video|pon_drivers|pon_userspace|honk|kenzok8|partexp|diskman)\\/packages\\.adb/d'\'' $(1)/etc/apk/repositories.d/distfeeds.list"; d=1; next} {print}' "$BF_MAKEFILE" > "$BF_MAKEFILE.tmp" && mv "$BF_MAKEFILE.tmp" "$BF_MAKEFILE"
+              awk '/FeedSourcesAppendAPK.*distfeeds\.list/ && !d {print $0 "; sed -i -E '\''/\\/(video|pon_drivers|pon_userspace|honk|kenzok8|partexp|diskman)\\/packages\\.adb/d'\'' $(1)/etc/apk/repositories.d/distfeeds.list"; d=1; master} {print}' "$BF_MAKEFILE" > "$BF_MAKEFILE.tmp" && mv "$BF_MAKEFILE.tmp" "$BF_MAKEFILE"
               echo "patched"
             fi
             grep -n "distfeeds.list" "$BF_MAKEFILE" | head -5
