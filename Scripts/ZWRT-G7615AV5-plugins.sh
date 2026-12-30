@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
 # ZWRT G7615 AV5 —— 精简版插件接入（2026-12-15）
-#   完全按 fxfall/ZWRT next 官方源码编译，只叠加用户点名的插件：
+#   完全按 fxfall/ZWRT master 官方源码编译，只叠加用户点名的插件：
 #     1) HONK（eBPF 透明代理，kenzok8 官方源）+ 内核 BTF（在 .config）
 #     2) OAF（destan19 官方源 + Linux7.3/GCC14 编译补丁）
 #     3) MaoFan 主题（huladabang 官方源，4 包 + nlbwmon；左上角名牌 G7615 AV5）
