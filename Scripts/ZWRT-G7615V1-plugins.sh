@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
 # ZWRT G7615 V1 —— 全插件版（2026-12-15，用户要求"不精简，全加进去"）
-#   完全按 fxfall/ZWRT next 官方源码编译，叠加全部用户点名插件：
+#   完全按 fxfall/ZWRT master 官方源码编译，叠加全部用户点名插件：
 #     1) 只读校验官方 DTS 已原生启用 PCIe/WOE（不修改源码）
 #     2) honk（eBPF 透明代理，作者 kenzok8 官方源）+ 内核 BTF（在 .config）
 #     3) OAF（destan19 官方源 + Linux7.3/GCC14 编译补丁）
@@ -67,7 +67,7 @@ fi
 
 # ------------------------------------------------------------
 # 3) hostname 名牌（LuCI 左上角显示的就是它）
-#    上游 next 默认是 .hostname='ZWRT'（老版本是 ImmortalWrt），必须通配替换任何
+#    上游 master 默认是 .hostname='ZWRT'（老版本是 ImmortalWrt），必须通配替换任何
 #    单引号字面值；只命中固定默认值，不会碰到运行时动态赋值。
 # ------------------------------------------------------------
 echo "=== G7615V1: hostname 名牌 ==="
@@ -358,7 +358,7 @@ fi
 # 11) G7615V1: 出厂 LAN IP 固定为 192.168.75.1（用户指定）
 #    最小改动：把官方 99-zte-onu-network 里的 ipaddr 从 192.168.1.1
 #    精确替换为 192.168.75.1，保留作者全部逻辑与 marker 保护。
-#    DHCP/无线由上游 next 官方修复，不重复强制 DHCP。
+#    DHCP/无线由上游 master 官方修复，不重复强制 DHCP。
 # ------------------------------------------------------------
 echo "=== G7615V1: 出厂 LAN IP 固定为 192.168.75.1 ==="
 ONU_NET="package/zte/zte-pon-tools/files/99-zte-onu-network"
@@ -381,7 +381,7 @@ grep -q 'network.lan.ipaddr=192.168.75.1' "$ONU_NET" \
 #       SN=SKYWA8D0B641  regid/PLOAM=A183058946  vendor=SKYW
 #     （注意：不是 mtd2 里的出厂 SN ZTEGD44407D0——那是设备序列号，
 #      运营商实际认证用的是下面这套，两者不同，填错就注册不上。）
-#     官方 next 的 PON 光口驱动/校准/OMCI 全部沿用，无任何第三方固件代码。
+#     官方 master 的 PON 光口驱动/校准/OMCI 全部沿用，无任何第三方固件代码。
 echo "=== G7615V1: PON 总开关默认开 + 实机拨号参数固化 ==="
 PON_CFG="package/zte/zte-pon-tools/files/pon.config"
 [ -f "$PON_CFG" ] || { echo "ERROR: 未找到 $PON_CFG（上游结构变了，需人工复核）"; exit 1; }
