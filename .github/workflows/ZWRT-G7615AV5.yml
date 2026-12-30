@@ -41,11 +41,11 @@ jobs:
             python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig \
             texinfo uglifyjs unzip wget xmlto xxd zlib1g-dev zstd dwarves
 
-      - name: Clone ZWRT upstream (next branch = latest driver, author official)
+      - name: Clone ZWRT upstream (master branch = latest driver, author official)
         run: |
-          git clone --depth=1 --branch next https://github.com/fxfall/ZWRT.git wrt
+          git clone --depth=1 --branch master https://github.com/fxfall/ZWRT.git wrt
           echo "UPSTREAM_COMMIT=$(git -C wrt rev-parse --short HEAD)" >> "$GITHUB_ENV"
-          echo "ZWRT next 上游 commit: $(git -C wrt rev-parse --short HEAD)"
+          echo "ZWRT master 上游 commit: $(git -C wrt rev-parse --short HEAD)"
 
       - name: Update and install upstream feeds
         run: |
@@ -167,8 +167,8 @@ jobs:
           make_latest: true
           gh_token: ${{ secrets.GITHUB_TOKEN }}
           body: |
-            ### ZTE ZXHN G7615 AV5 (ZWRT next, Wi-Fi + 硬件加速)
-            - 基于 fxfall/ZWRT **next 分支最新源码**（ImmortalWrt v25.12.1 + Linux 7.3.x，含上游 12-15~12-17 全部稳定性/NPU/加密/PON 修复），上游 commit ${{ env.UPSTREAM_COMMIT }}
+            ### ZTE ZXHN G7615 AV5 (ZWRT master, Wi-Fi + 硬件加速)
+            - 基于 fxfall/ZWRT **master 分支最新源码**（ImmortalWrt v25.12.1 + Linux 7.3.x，含上游 12-15~12-17 全部稳定性/NPU/加密/PON 修复），上游 commit ${{ env.UPSTREAM_COMMIT }}
             - **原生 MT7916 Wi-Fi 6**：mt76(mt7915e) + wpad-openssl + zte-wlan-caldata，DTS PCIe/WOE 上游已开（作者已实机验收 913Mbps）。本版含上游 12 月全部无线修复：mt76 WOE 0-CPU TX A-MPDU BA 锁死(full-TID 聚合)、RCU STA/VIF teardown skb UAF、快速 WCID 复用、DBDC/WCID/OEM STA-BA 顺序、mt76-tx kthread 绑核 + fw4 hotplug race、IDM RX page posting 加固、802.11s MESH 与 WOE 隔离，彻底解决 WiFi 连不上/掉线/不稳定；mt76-tx 与 PLL/PON SerDes 死锁互斥修复(55416e4)解决偶发硬锁重启；CONFIG_MT76_LEDS 重开使 WLAN 灯正常；board.json 断电自愈(459403d/b245a31)避免掉配置。全部为上游源码自带，clone HEAD 自动生效，未额外打补丁
             - 硬件加速（解放 CPU）：NPU / fnoffload / npu-tun / BTTL SEC+AES / kTLS / IPsec / NPU-SQM / PON / **0-CPU WOE 无线卸载**
             - **精简版**：官方源码默认 + 叠加 honk(eBPF/含内核 BTF) / OAF 应用过滤 / MaoFan 主题 / 应用商店 luci-app-store(仅商店，无 iStoreOS 首页) / 磁盘管理 / 分区扩容
