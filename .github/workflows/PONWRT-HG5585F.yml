@@ -343,6 +343,21 @@ jobs:
             if ls -d package/feeds/luci/"$dep" >/dev/null 2>&1; then echo "OK      OAF dep: $dep"; else echo "ERROR: OAF 依赖 $dep 不在 luci feed，中止"; exit 1; fi
           done
           echo "OK      OAF 三包 + 依赖全部就位（官方源 destan19/OpenAppFilter）"
+
+          # ★Airoha 芯片状态（用户指定，2026-12-31，长期锁定在 HG5585F 配置里）：clone 包作者官方仓库
+          #   Enceka/luci-app-airoha-npu（不用 xxosdev 打包/镜像）。菜单「状态→芯片状态」：
+          #   CPU 频率/调频策略/超频、NPU 与卸载引擎、PPE 流表、PSE/QDMA 水位、软中断、SoC 温度。
+          #   上游 an7581.config 默认已带 KERNEL_DEBUG_FS=y + BUSYBOX_CONFIG_DEVMEM=y，全部视图可用。
+          AINPU_DIR="package/luci-app-airoha-npu"
+          rm -rf "$AINPU_DIR"
+          git clone --depth=1 --single-branch --branch main \
+            "https://github.com/Enceka/luci-app-airoha-npu.git" "$AINPU_DIR"
+          echo "airoha-npu commit: $(git -C "$AINPU_DIR" rev-parse --short HEAD)"
+          [ -f "$AINPU_DIR/Makefile" ] || { echo "ERROR: 芯片状态官方包缺 Makefile，中止"; exit 1; }
+          grep -q '^LUCI_NAME:=luci-app-airoha-npu' "$AINPU_DIR/Makefile" || {
+            echo "ERROR: 芯片状态包 LUCI_NAME 异常（上游结构变了），中止"; exit 1; }
+          [ -d "$AINPU_DIR/po/zh_Hans" ] || { echo "ERROR: 芯片状态包缺中文 po，中止"; exit 1; }
+          echo "OK      芯片状态 luci-app-airoha-npu 官方包就位（Enceka 官方源）"
           # 首页/家长控制卡片：2026-11-29 用户决定全部回归 iStoreOS 官方原样，
           # 不再注入 appfilter.lua 重定向、不再预置 home-launcher.json 卡片配置。
           # OAF 三包本体照官方源编译，首页由官方 quickstart 包自行生成，后期可直接官方升级。
@@ -509,7 +524,7 @@ jobs:
           done
           grep -E "^CONFIG_PACKAGE_(airoha-ponctl|airoha-pon-daemons)=" .config || true
           echo "=== 增量包是否全部生效（被丢弃的会显示 MISSING）==="
-          for p in honk luci-app-honk luci-app-store luci-app-istorex luci-app-quickstart quickstart taskd luci-lib-taskd luci-lib-xterm xz-utils tar libuci-lua mount-utils luci-theme-argon zram-swap kmod-zram v2ray-geoip v2ray-geosite kmod-sched-bpf kmod-nft-queue; do
+          for p in honk luci-app-honk luci-app-airoha-npu luci-app-store luci-app-istorex luci-app-quickstart quickstart taskd luci-lib-taskd luci-lib-xterm xz-utils tar libuci-lua mount-utils luci-theme-argon zram-swap kmod-zram v2ray-geoip v2ray-geosite kmod-sched-bpf kmod-nft-queue; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then echo "OK   ${p}"; else echo "MISSING ${p}"; fi
           done
           # ★AES 硬校验（2026-12-31）：必须 ARM64 NEON 位切片 AES=y，且 EIP93 未被选中
@@ -540,6 +555,10 @@ jobs:
           # 中文包为软检查：luci.mk 按 zh_Hans 生成 luci-i18n-oaf-zh-cn，
           # 个别 luci.mk 版本命名可能有差异，缺了只警告不中止（OAF 本体功能不受影响）。
           if grep -q "^CONFIG_PACKAGE_luci-i18n-oaf-zh-cn=y" .config; then echo "OK   OAF luci-i18n-oaf-zh-cn"; else echo "WARN OAF 中文 i18n 包未选中（本体功能不受影响）"; fi
+          # ★芯片状态硬校验（用户指定，2026-12-31，长期锁定）：未被 defconfig 选中立即中止
+          echo "=== Airoha 芯片状态（luci-app-airoha-npu）==="
+          if grep -q "^CONFIG_PACKAGE_luci-app-airoha-npu=y" .config; then echo "OK   芯片状态 luci-app-airoha-npu"; else echo "MISSING luci-app-airoha-npu"; echo "ERROR: 芯片状态 luci-app-airoha-npu 未被 defconfig 选中，中止"; exit 1; fi
+          if grep -q "^CONFIG_PACKAGE_luci-i18n-airoha-npu-zh-cn=y" .config; then echo "OK   芯片状态中文 luci-i18n-airoha-npu-zh-cn"; else echo "WARN 芯片状态中文 i18n 包未选中（界面可能英文）"; fi
           # PON 数据源包（PONWRT 上游默认）：clone 成功但被 Kconfig 静默丢弃同样算失败。
           echo "=== HG5585F PON 数据源包 ==="
           for p in luci-app-pon airoha-ponctl; do
@@ -601,6 +620,9 @@ jobs:
               grep -q "width >= 160" "$ROOT_UC" || {
               echo "ERROR: 成品 rootfs 的 mac80211.uc 缺 CT/CU SSID 拆分/密码/开启配置，或缺国家码US/5G 160MHz，中止"; exit 1; }
             echo "OK      编译后 rootfs 确认 CT=HG5585F-2.4G/-5G, CU=HG5585F-CU-2.4G/-5G, psk2+ccmp/buzhidao625896, 无线开启, 国家码US, 5G=HE160: $ROOT_UC"
+            # ★芯片状态成品软校验：确认 rootfs 里带了芯片状态页面
+            ANPU_UI=$(find build_dir -path '*/luci-static/resources/view/airoha_npu/status.js' -type f 2>/dev/null | head -1)
+            if [ -n "$ANPU_UI" ]; then echo "OK      成品 rootfs 含芯片状态页面: $ANPU_UI"; else echo "WARN    成品 rootfs 未找到 airoha_npu/status.js（请检查）"; fi
             # ★AES 成品软校验：确认内核最终生成的 .config 里真的有 ARM64 NEON 位切片 AES
             KCFG_BUILT=$(find build_dir -maxdepth 5 -type f -name '.config' -path '*/linux-*/*' 2>/dev/null | head -1)
             if [ -n "$KCFG_BUILT" ]; then
