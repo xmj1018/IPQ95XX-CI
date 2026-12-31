@@ -434,7 +434,12 @@ jobs:
 
           # kenzok8 feed 的 honk.init 没有 service_started/service_stopped 钩子：
           # 在 start_service 的 procd_close_instance 之后 enable、service_stopped 里 disable。
-          HONK_INIT=$(find wrt/package/feeds -path '*/honk/files/honk.init' 2>/dev/null | head -n1)
+          # feeds install 后包本体在 wrt/feeds/honk/honk，wrt/package/feeds 下只是软链接（默认 find 不跟进）
+          HONK_INIT=""
+          for cand in wrt/feeds/honk/honk/files/honk.init wrt/package/feeds/honk/honk/files/honk.init; do
+            if [ -f "$cand" ]; then HONK_INIT="$cand"; break; fi
+          done
+          [ -n "$HONK_INIT" ] || HONK_INIT=$(find -L wrt/feeds wrt/package -path '*/honk/files/honk.init' 2>/dev/null | head -n1)
           [ -n "$HONK_INIT" ] || { echo "ERROR: 未找到 honk.init，中止"; exit 1; }
           echo "honk.init: $HONK_INIT"
           python3 - "$HONK_INIT" <<'PY'
