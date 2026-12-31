@@ -77,6 +77,10 @@ for (let phy_name, phy in wlan) {
 		let width = band.max_width;
 		if (band_name == "2G")
 			width = 20;
+		// ★2026-12-31 用户要求：5G 频宽固定 160MHz（MT7916 支持 2x2 HE160）
+		// 原版把 >80 一律压到 80；这里 5G 保留 160，其余频段仍按 80 封顶。
+		else if (band_name == "5G")
+			width = (width >= 160) ? 160 : ((width > 80) ? 80 : width);
 		else if (width > 80)
 			width = 80;
 
@@ -114,6 +118,11 @@ for (let phy_name, phy in wlan) {
 
 		if (provision_country)
 			country = provision_country;
+
+		// ★2026-12-31 用户要求：国家码固定 US（覆盖 board 默认 / provision），2.4G 与 5G 都写 US；
+		// 6G 规范要求 00，本机无 6G 频段，保留原逻辑。
+		if (band_name != '6g')
+			country = 'US';
 
 		if (!country && band_name != '2g')
 			defaults = null;
