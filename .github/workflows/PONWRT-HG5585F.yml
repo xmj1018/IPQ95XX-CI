@@ -36,20 +36,6 @@ jobs:
             qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo \
             uglifyjs unzip wget xmlto xxd zlib1g-dev zstd dwarves
 
-      - name: Ensure Rust musl target (airoha-ponctl cross build)
-        run: |
-          # ★2026-12-31：第六轮 Build firmware 失败于 airoha-ponctl：
-          #   error[E0463]: can't find crate for `std` (target aarch64-unknown-linux-musl)。
-          #   原因：runner 自带 rustup stable 工具链只装了 host target；ponwrt 的
-          #   rust-package.mk 走 packages feed 的 rust/host（源码编译极慢），
-          #   实际 cargo 落到 $HOME/.rustup 的 stable，需要补装 musl target 的 std。
-          export PATH="$HOME/.cargo/bin:$PATH"
-          command -v rustup >/dev/null || { echo "ERROR: rustup 不可用"; exit 1; }
-          rustup target add aarch64-unknown-linux-musl
-          rustup target list --installed | tee /tmp/rust-targets.txt
-          grep -qx aarch64-unknown-linux-musl /tmp/rust-targets.txt
-          rustc --version
-
       - name: Clone PonWrt upstream (untouched)
         run: |
           git clone --depth=1 --single-branch --branch master https://github.com/pbs05/ponwrt.git wrt
@@ -129,22 +115,47 @@ jobs:
           #   （改用构建系统自带 tools/rust），但 pbs05/openwrt-pon-userspace 的 airoha-ponctl /
           #   airoha-pon-daemons 仍写 PKG_BUILD_DEPENDS:=rust/host 且 include
           #   $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk，直接报 No rule / 缺 rust/host。
-          #   最小修复：从官方同名仓库 immortalwrt/packages 的 openwrt-25.12 分支（仍保留移除前
-          #   同版 rust 1.96.1）取回 lang/rust 目录放回原位，等价于 11-29 上次成功编译时的状态。
-          #   不改任何包源码、不改配置、不引入第三方源。
+          #   最小修复：从官方同名仓库 immortalwrt/packages 取回 11-29 上次成功编译时的同一份
+          #   lang/rust（即 master 删除前快照 54a8cd9fc5，rust 1.96.1；sha 抓取失败时回退到
+          #   官方 openwrt-25.12 分支）放回原位。不改任何包源码、不改配置、不引入第三方源。
           ./scripts/feeds update -a
           if [ ! -f feeds/packages/lang/rust/rust-package.mk ]; then
-            echo "restore feeds/packages/lang/rust from official immortalwrt/packages openwrt-25.12"
-            rm -rf /tmp/imm-pkg-2512
-            git clone --depth 1 --filter=blob:none --sparse -b openwrt-25.12 \
-              https://github.com/immortalwrt/packages.git /tmp/imm-pkg-2512
-            git -C /tmp/imm-pkg-2512 sparse-checkout set lang/rust
+            echo "restore feeds/packages/lang/rust = 11-29 成功编译同一份（master 删除前快照 54a8cd9fc5）"
+            rm -rf /tmp/imm-pkg-prev
+            git init -q /tmp/imm-pkg-prev
+            git -C /tmp/imm-pkg-prev remote add origin https://github.com/immortalwrt/packages.git
+            if git -C /tmp/imm-pkg-prev fetch -q --depth 1 --filter=blob:none origin 54a8cd9fc5496dc330ee8c080c486e6cb498d229; then
+              git -C /tmp/imm-pkg-prev sparse-checkout set lang/rust
+              git -C /tmp/imm-pkg-prev checkout -q FETCH_HEAD
+            else
+              echo "WARN: sha 抓取失败，回退到官方 openwrt-25.12 分支"
+              rm -rf /tmp/imm-pkg-prev
+              git clone -q --depth 1 --filter=blob:none --sparse -b openwrt-25.12 \
+                https://github.com/immortalwrt/packages.git /tmp/imm-pkg-prev
+              git -C /tmp/imm-pkg-prev sparse-checkout set lang/rust
+            fi
             mkdir -p feeds/packages/lang
-            cp -a /tmp/imm-pkg-2512/lang/rust feeds/packages/lang/rust
-            rm -rf /tmp/imm-pkg-2512
+            cp -a /tmp/imm-pkg-prev/lang/rust feeds/packages/lang/rust
+            rm -rf /tmp/imm-pkg-prev
           fi
           test -f feeds/packages/lang/rust/rust-package.mk || { echo "ERROR: lang/rust 恢复失败"; exit 1; }
           ./scripts/feeds install -a
+          # ★2026-12-31 修正（第六轮失败的根因，对齐 11-29 成功流程）：
+          #   lang/rust 是在 feeds update 之后才补进来的 → feed 索引里没有 rust →
+          #   feeds install -a 不会安装它（package/feeds 下没有 rust）→ 构建系统扫不到
+          #   host/rust 目标，Configure 里一批 Rust 包报
+          #   "has a build dependency on 'rust/host', which does not exist"，
+          #   于是 airoha-ponctl 的 cargo 回退到 runner 自带的系统 rustc（缺 aarch64
+          #   musl std）→ error[E0463]。11-29 成功时 lang/rust 还在 feed 索引里，
+          #   feeds install 正常安装过它（日志有 Installing package 'rust' from packages）。
+          #   这里补上同一步：显式把 rust 链接进 package/feeds/packages，让 scan 注册
+          #   host/rust，走包内 rustc 1.96.1 源码自举工具链（11-29 的成功路径）。
+          mkdir -p package/feeds/packages
+          if [ ! -e package/feeds/packages/rust ]; then
+            ln -sfn ../../../feeds/packages/lang/rust package/feeds/packages/rust
+          fi
+          [ -f package/feeds/packages/rust/Makefile ] || { echo "ERROR: package/feeds/packages/rust 链接无效"; exit 1; }
+          echo "OK      host/rust 已注册: $(readlink -f package/feeds/packages/rust)/Makefile"
 
       # 缓存 restore：2026-11-28 起 quickstart 直接用官方 app-hub main 的 0.18.0
       # （官网 11-27 最新固件同款，前后端配套，官方 release 源 + 官方 hash），
@@ -517,7 +528,16 @@ jobs:
           # CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_fiberhome_hg5585f-ct=y 本来就是开的
           ./scripts/kconfig.pl + configs/an7581.config configs/release.config > .config
           cat ../Config/PONWRT-HG5585F.config >> .config
-          make defconfig
+          make defconfig 2>&1 | tee ../defconfig_first.log
+          # ★硬校验（2026-12-31，对齐 11-29 成功时的 rust/host 路径）：
+          #   host/rust 目标必须被 scan 到（package/feeds/packages/rust 已链接）。
+          #   若出现 "…has a build dependency on 'rust/host', which does not exist"，
+          #   构建会退回系统 rustc（缺 aarch64-unknown-linux-musl std）→ airoha-ponctl E0463。
+          #   在三分钟的 Configure 阶段就抓住，别等到 Build 一个多小时后再炸。
+          if grep -q "build dependency on 'rust/host', which does not exist" ../defconfig_first.log; then
+            echo "ERROR: host/rust 目标不存在（package/feeds/packages/rust 未被扫描注册），中止"; exit 1
+          fi
+          echo "OK      host/rust 目标已注册（defconfig 无 rust/host 缺失警告）"
           # ★诊断：抓取 defconfig 的递归依赖报错上下文（上一轮 luci-app-store 被丢弃的原因）
           if grep -q "recursive dependency" ../defconfig_probe.log 2>/dev/null; then :; fi
           echo "=== 递归依赖诊断 ==="
@@ -531,8 +551,9 @@ jobs:
           grep -E "CONFIG_PACKAGE_luci-app-(store|istorex|quickstart)=|^# CONFIG_PACKAGE_luci-app-(store|istorex|quickstart) " .config || echo "(符号不存在)"
           echo "=== 关键配置确认 ==="
           grep -E "DEVICE_fiberhome_hg5585f-ct=|DEBUG_INFO_BTF|PACKAGE_honk=|luci-app-honk=|luci-theme-argon=|CRYPTO_AES_ARM64|CRYPTO_DEV_EIP93|PACKAGE_kmod-crypto-hw-eip93" .config || true
-          echo "=== Rust 兼容修复确认（packages feed 删 lang/rust 后从官方 25.12 分支恢复）==="
+          echo "=== Rust 兼容修复确认（packages feed 删 lang/rust 后按 11-29 成功快照恢复）==="
           [ -f feeds/packages/lang/rust/rust-package.mk ] || { echo "ERROR: feeds/packages/lang/rust 缺失，中止"; exit 1; }
+          [ -f package/feeds/packages/rust/Makefile ] || { echo "ERROR: package/feeds/packages/rust 未被注册（host/rust 目标缺失），中止"; exit 1; }
           for p in airoha-ponctl airoha-pon-daemons; do
             [ -e "package/feeds/pon_userspace/$p" ] || { echo "ERROR: $p 未能安装到 package/feeds（Makefile 解析失败），中止"; exit 1; }
           done
