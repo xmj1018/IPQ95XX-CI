@@ -36,6 +36,20 @@ jobs:
             qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo \
             uglifyjs unzip wget xmlto xxd zlib1g-dev zstd dwarves
 
+      - name: Ensure Rust musl target (airoha-ponctl cross build)
+        run: |
+          # ★2026-12-31：第六轮 Build firmware 失败于 airoha-ponctl：
+          #   error[E0463]: can't find crate for `std` (target aarch64-unknown-linux-musl)。
+          #   原因：runner 自带 rustup stable 工具链只装了 host target；ponwrt 的
+          #   rust-package.mk 走 packages feed 的 rust/host（源码编译极慢），
+          #   实际 cargo 落到 $HOME/.rustup 的 stable，需要补装 musl target 的 std。
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v rustup >/dev/null || { echo "ERROR: rustup 不可用"; exit 1; }
+          rustup target add aarch64-unknown-linux-musl
+          rustup target list --installed | tee /tmp/rust-targets.txt
+          grep -qx aarch64-unknown-linux-musl /tmp/rust-targets.txt
+          rustc --version
+
       - name: Clone PonWrt upstream (untouched)
         run: |
           git clone --depth=1 --single-branch --branch master https://github.com/pbs05/ponwrt.git wrt
