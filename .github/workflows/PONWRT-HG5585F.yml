@@ -489,9 +489,12 @@ jobs:
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then echo "OK   ${p}"; else echo "MISSING ${p}"; fi
           done
           # ★AES 硬校验（2026-12-31）：必须 ARM64 NEON 位切片 AES=y，且 EIP93 未被选中
-          grep -q "^CONFIG_CRYPTO_AES_ARM64=y" .config && \
-            grep -q "^CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y" .config && \
-            grep -q "^CONFIG_CRYPTO_AES_ARM64_BS=y" .config || {
+          # 注意：内核 config 片段在 target/linux/airoha/an7581/config-6.18，不是 .config
+          KCFG="target/linux/airoha/an7581/config-6.18"
+          grep -E "CRYPTO_AES_ARM64|CRYPTO_SIMD|CRYPTO_DEV_EIP93" "$KCFG" || true
+          grep -q "^CONFIG_CRYPTO_AES_ARM64=y" "$KCFG" && \
+            grep -q "^CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y" "$KCFG" && \
+            grep -q "^CONFIG_CRYPTO_AES_ARM64_BS=y" "$KCFG" || {
             echo "ERROR: 内核未启用 ARM64 NEON 位切片 AES（CRYPTO_AES_ARM64/NEON_BLK/BS），中止"; exit 1; }
           if grep -q "^CONFIG_PACKAGE_kmod-crypto-hw-eip93=y" .config; then
             echo "ERROR: kmod-crypto-hw-eip93 仍被选中（应与 wuziwei 方案一致地关闭），中止"; exit 1
@@ -574,6 +577,17 @@ jobs:
               grep -q "width >= 160" "$ROOT_UC" || {
               echo "ERROR: 成品 rootfs 的 mac80211.uc 缺 CT/CU SSID 拆分/密码/开启配置，或缺国家码US/5G 160MHz，中止"; exit 1; }
             echo "OK      编译后 rootfs 确认 CT=HG5585F-2.4G/-5G, CU=HG5585F-CU-2.4G/-5G, psk2+ccmp/buzhidao625896, 无线开启, 国家码US, 5G=HE160: $ROOT_UC"
+            # ★AES 成品软校验：确认内核最终生成的 .config 里真的有 ARM64 NEON 位切片 AES
+            KCFG_BUILT=$(find build_dir -maxdepth 5 -type f -name '.config' -path '*/linux-*/*' 2>/dev/null | head -1)
+            if [ -n "$KCFG_BUILT" ]; then
+              if grep -q "^CONFIG_CRYPTO_AES_ARM64=y" "$KCFG_BUILT" && grep -q "^CONFIG_CRYPTO_AES_ARM64_BS=y" "$KCFG_BUILT" && grep -q "^CONFIG_CRYPTO_AES_ARM64_NEON_BLK=y" "$KCFG_BUILT"; then
+                echo "OK      编译内核 .config 已启用 ARM64 NEON 位切片 AES: $KCFG_BUILT"
+              else
+                echo "WARN    编译内核 .config 未找到 CRYPTO_AES_ARM64/NEON_BLK/BS=y: $KCFG_BUILT"; grep -E "CRYPTO_AES_ARM64|CRYPTO_DEV_EIP93" "$KCFG_BUILT" || true
+              fi
+            else
+              echo "WARN    未找到 build_dir 内内核 .config，跳过 AES 成品校验"
+            fi
           else
             echo "########## BUILD FAILED ##########"
             echo "--- 失败点（make 报错） ---"
