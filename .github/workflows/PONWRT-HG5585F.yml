@@ -111,8 +111,28 @@ jobs:
           [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
           echo "=== 生效的 feeds.conf ==="
           cat feeds.conf
+          # ★兼容修复（2026-12-31）：immortalwrt/packages master 于 12-16 (3a9f8b5d) 删除 lang/rust
+          #   （改由构建系统自带 tools/rust），但 pbs05/openwrt-pon-userspace 的 airoha-ponctl /
+          #   airoha-pon-daemons 仍 include 旧路径 $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk，
+          #   不处理会报 No rule to make target。两处最小修复，不改任何包源码与固件内容：
+          #   (1) toolchain/Config.in 的 Rust toolchain 默认选项 NONE（依赖已删除的 rust/host）
+          #       改为官方内置 PREBUILT（下载 static.rust-lang.org 预编译 rustc/cargo，
+          #       交叉 rust-std 仍由官方 package/libs/libstd-rust 源码构建）。
+          sed -i 's|^\([[:space:]]*\)default RUST_TOOLCHAIN_NONE|\1default RUST_TOOLCHAIN_PREBUILT|' toolchain/Config.in
+          grep -n "default RUST_TOOLCHAIN_" toolchain/Config.in
           ./scripts/feeds update -a
+          #   (2) 垫片：官方新实现 include/rust-package.mk 转发到旧路径，让 pon_userspace 两个包能解析。
+          mkdir -p feeds/packages/lang/rust
+          [ -f feeds/packages/lang/rust/rust-package.mk ] || \
+            printf 'include $(INCLUDE_DIR)/rust-package.mk\n' > feeds/packages/lang/rust/rust-package.mk
           ./scripts/feeds install -a
+          #   (3) 两个包还写着已不存在的 PKG_BUILD_DEPENDS:=rust/host；换成 PKG_SKIP_DOWNLOAD:=1，
+          #       即去掉失效依赖并允许 cargo 联网取 crates（无 vendor 包，新 rust-package.mk 默认 --offline）。
+          for mf in feeds/pon_userspace/airoha-ponctl/Makefile feeds/pon_userspace/airoha-pon-daemons/Makefile; do
+            [ -f "$mf" ] || { echo "ERROR: 找不到 $mf"; exit 1; }
+            sed -i 's|^PKG_BUILD_DEPENDS:=rust/host$|PKG_SKIP_DOWNLOAD:=1|' "$mf"
+            grep -n "rust-package.mk\|rust/host\|PKG_SKIP_DOWNLOAD" "$mf" || true
+          done
 
       # 缓存 restore：2026-11-28 起 quickstart 直接用官方 app-hub main 的 0.18.0
       # （官网 11-27 最新固件同款，前后端配套，官方 release 源 + 官方 hash），
@@ -484,6 +504,10 @@ jobs:
           grep -E "CONFIG_PACKAGE_luci-app-(store|istorex|quickstart)=|^# CONFIG_PACKAGE_luci-app-(store|istorex|quickstart) " .config || echo "(符号不存在)"
           echo "=== 关键配置确认 ==="
           grep -E "DEVICE_fiberhome_hg5585f-ct=|DEBUG_INFO_BTF|PACKAGE_honk=|luci-app-honk=|luci-theme-argon=|CRYPTO_AES_ARM64|CRYPTO_DEV_EIP93|PACKAGE_kmod-crypto-hw-eip93" .config || true
+          echo "=== Rust 工具链（packages feed 删 lang/rust 后的兼容修复，2026-12-31）==="
+          grep -E "^CONFIG_(RUST_TOOLCHAIN|USE_RUST)" .config || true
+          grep -q "^CONFIG_RUST_TOOLCHAIN_PREBUILT=y" .config || { echo "ERROR: Rust toolchain 默认项未切到官方 PREBUILT，中止"; exit 1; }
+          [ -f feeds/packages/lang/rust/rust-package.mk ] || { echo "ERROR: feeds/packages/lang/rust 垫片缺失，中止"; exit 1; }
           echo "=== 增量包是否全部生效（被丢弃的会显示 MISSING）==="
           for p in honk luci-app-honk luci-app-store luci-app-istorex luci-app-quickstart quickstart taskd luci-lib-taskd luci-lib-xterm xz-utils tar libuci-lua mount-utils luci-theme-argon zram-swap kmod-zram v2ray-geoip v2ray-geosite kmod-sched-bpf kmod-nft-queue; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then echo "OK   ${p}"; else echo "MISSING ${p}"; fi
