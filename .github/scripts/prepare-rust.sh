@@ -10,6 +10,13 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPORT_DIR="${GITHUB_WORKSPACE:-$PWD}/build-reports"
 mkdir -p "$REPORT_DIR"
 
+# 上游 immortalwrt/packages 已移除 lang/rust（2027-01 上游变更，feed 每次拉最新）。
+# feed 里没有 rust 就没有需要预编译 Rust 工具链的包，直接跳过。
+if [ ! -f "$RUST_FEED/Makefile" ]; then
+	echo "feeds/packages/lang/rust not present (removed upstream); skipping rust prebuilt setup"
+	exit 0
+fi
+
 # Ask the feed for its target triple so CI and OpenWrt use the same mapping.
 RUST_TARGET=$(make --no-print-directory -s -f - TOPDIR="$PWD" ci-rust-target <<'MAKE'
 include $(TOPDIR)/rules.mk
