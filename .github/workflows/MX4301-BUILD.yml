@@ -24,6 +24,8 @@ jobs:
       # defaults.ssid，mac80211.uc 按硬件自动加后缀）。
       WRT_NAME: HomeWrk
       WRT_SSID: HomeWrk
+      # 无线密码；5.2G/5.8G 频宽由本机型专属 MX4301-plugins.sh 直接锁 HE80
+      # （IPQ8174/ath11k 不支持 160MHz，配置里绝不写 HE160，固定 ch36/ch149）
       WRT_WORD: buzhidao625896
       WRT_IP: 192.168.43.1
       WRT_PW: 无

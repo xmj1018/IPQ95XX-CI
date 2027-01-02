@@ -16,11 +16,11 @@
 #     2) MaoFan 猫饭主题 4 包（huladabang 官方源；默认主题由 WRT_THEME=maofan 切换）
 #        + 左上角品牌名预置为 HomeWrk（否则猫饭显示 version.distname=ImmortalWrt）
 #     3) 无线默认国家码 US 硬校验（本源码 mac80211.uc 内置默认即 US）
-#        + 5GHz 频宽上限 80MHz（IPQ8174/ath11k 硬件不支持 160MHz，
-#          否则 5.2G/5.8G 生成 HE160 会搜不到无线）
+#        + 5GHz 频宽直接锁 HE80（IPQ8174/ath11k 硬件不支持 160MHz，
+#          配置里绝不写 HE160/80+80，固定非 DFS 信道确保 5.2G/5.8G 可发射）
 #     4) Argon 三项固化幂等复查
 #     5) HomeWRK 机型专属清理：兜底删除 SBE1V1K 风扇/RGB 全套，
-#        预置 router-tool.defaults（SSID=HomeWRK / key=buzhidao625896），
+#        预置 router-tool.defaults（SSID=HomeWrk / key=buzhidao625896），
 #        并保护编译入口 WRT_WORD 不被公共 user-files 的 12345678 覆盖
 #   用法：MX4301-plugins.sh <immortalwrt源码目录>
 # ============================================================
@@ -154,13 +154,14 @@ grep -q "uc(configured_country || 'US')" "$MAC_UC" \
 echo "OK: 无线默认国家码 US（源码内置，已硬校验）"
 
 # ------------------------------------------------------------
-# 3b) HomeWRK 4301 5GHz 频宽上限 80MHz（用户 2027-01-02 指定）
-#   IPQ8174/ath11k 硬件不支持 160MHz，5.2G/5.8G 若生成 HE160 会搜不到无线。
-#   mac80211.uc 前段虽把 width 限到 80，但 ap_defaults 分支的
-#   maximum_channel_plan 会返回 HE160 覆盖 htmode（并连带 auto_htmode），
-#   故在 htmode = plan?.htmode ?? htmode 之后强制把 5G 的 160 / 80+80 降为 80。
+# 3b) HomeWRK 4301 5GHz 频宽直接锁 80MHz（用户 2027-01-02 指定）
+#   IPQ8174/ath11k 硬件不支持 160MHz，配置文件里绝不写 HE160/80+80。
+#   mac80211.uc 的 ap_defaults 分支会用 maximum_channel_plan() 生成 HE160
+#   并置 channel='auto'（还会触发 DFS-CAC 导致 AP-DISABLED），因此在该分支
+#   直接把 5G 锁成 HE80 + 非 DFS 信道（5.2G=36 / 5.8G=149），不再先写 160
+#   再事后替换。非 ap_defaults 分支前段已把 width 限到 80，同样只出 HE80。
 # ------------------------------------------------------------
-echo "=== MX4301: 5GHz 频宽上限 80MHz ==="
+echo "=== MX4301: 5GHz 频宽直接锁 80MHz（不生成 160）==="
 python3 - "$MAC_UC" <<'PYEOF'
 import sys
 p = sys.argv[1]
@@ -170,41 +171,39 @@ if marker not in t:
     old = '\t\t\t\t\thtmode = plan?.htmode ?? htmode;\n'
     assert old in t, 'mac80211.uc 未找到 htmode = plan?.htmode 赋值行，需人工核对'
     new = old + (
-        '\t\t\t\t\t' + marker + ': IPQ8174/ath11k does not support 160MHz on 5G\n'
-        '\t\t\t\t\tif (band_name == "5G" && (index(htmode, "160") > -1 || index(htmode, "80+80") > -1))\n'
-        '\t\t\t\t\t\thtmode = replace(replace(htmode, "80+80", "80"), "160", "80");\n'
+        '\t\t\t\t\t' + marker + ': IPQ8174/ath11k 5G does not support 160MHz; lock HE80 directly\n'
+        '\t\t\t\t\tif (band_name == "5G") {\n'
+        '\t\t\t\t\t\thtmode = "HE80";\n'
+        '\t\t\t\t\t\tchannel = (rband.default_channel ?? band.default_channel ?? 36) >= 100 ? "149" : "36";\n'
+        '\t\t\t\t\t}\n'
     )
     t = t.replace(old, new, 1)
-    open(p, 'w', encoding='utf-8').write(t)
-    print('OK: mac80211.uc 5G 频宽上限 80MHz 补丁已注入')
+    old_ch = "\t\t\t\t\telse channels = join(' ', plan.channels);\n"
+    assert old_ch in t, 'mac80211.uc 未找到 channels 赋值行，需人工核对'
+    t = t.replace(old_ch, '\t\t\t\t\telse if (band_name != "5G") channels = join(\' \', plan.channels);\n', 1)
+    open(p, 'w', encoding='utf-8', newline='').write(t)
+    print('OK: mac80211.uc 5G 直接锁 HE80 + 非 DFS 信道，已注入')
 else:
     print('OK: mac80211.uc 5G 频宽补丁已存在')
 PYEOF
 grep -q "HomeWRK 5GHz max 80MHz" "$MAC_UC" \
+  && grep -q 'htmode = "HE80"' "$MAC_UC" \
   || { echo "ERROR: 5G 频宽补丁失败"; exit 1; }
-# 开机兜底：保留配置升级或无线被重新探测时，把 5g 的 160/80+80 收敛回 80
+# 开机兜底：无论首次生成还是保留配置升级，5g 的 htmode/auto_htmode 一律 HE80，
+# 5.2G 固定非 DFS 信道 36，5.8G 固定 149，杜绝配置里再出现 160。
 mkdir -p ./files/etc/uci-defaults
 cat > ./files/etc/uci-defaults/92-homewrk-wifi80 <<'WIFI80_EOF'
 #!/bin/sh
-# HomeWrk 4301: IPQ8174/ath11k 5G 不支持 160MHz，强制 5.2G/5.8G 为 80MHz
-# 实测：channel=auto 时 maximum_channel_plan 仍返回 HE160，hostapd 触发
-# DFS-CAC 失败导致 5.2G AP-DISABLED；必须把 5.2G 固定到非 DFS 信道 36。
+# HomeWrk 4301: IPQ8174/ath11k 5G 不支持 160MHz，5.2G/5.8G 一律锁 HE80
+# 实测：channel=auto 会走 maximum_channel_plan 的 HE160 并触发 DFS-CAC 失败，
+# 导致 5.2G AP-DISABLED；必须固定非 DFS 信道 36（5.2G）/ 149（5.8G）。
 changed=0
 for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^\(wireless\.[^.]*\)\.band=.*/\1/p'); do
   [ "$(uci -q get "${s}.band")" = "5g" ] || continue
   for opt in htmode auto_htmode; do
-    v="$(uci -q get "${s}.${opt}" 2>/dev/null)"
-    case "$v" in
-      *160*|*80+80*|"")
-        nv="$(echo "$v" | sed 's/80+80/80/g; s/160/80/g')"
-        [ -n "$nv" ] || nv="HE80"
-        uci set "${s}.${opt}=${nv}"
-        changed=1
-        ;;
-    esac
+    [ "$(uci -q get "${s}.${opt}" 2>/dev/null)" = "HE80" ] || { uci set "${s}.${opt}=HE80"; changed=1; }
   done
 done
-# 5.2G 固定非 DFS 信道 36（channel=auto 会走 HE160/DFS 起不来），5.8G 固定 149
 if [ -n "$(uci -q get wireless.radio0.band 2>/dev/null)" ] && \
    [ "$(uci -q get wireless.radio0.band)" = "5g" ]; then
   [ "$(uci -q get wireless.radio0.channel)" = "36" ] || { uci set wireless.radio0.channel='36'; changed=1; }
@@ -217,7 +216,7 @@ fi
 exit 0
 WIFI80_EOF
 chmod 755 ./files/etc/uci-defaults/92-homewrk-wifi80
-echo "OK: 5G 频宽 80MHz 开机兜底已就位（5.2G/5.8G 均生效）"
+echo "OK: 5G 频宽 HE80 开机兜底已就位（5.2G ch36 / 5.8G ch149，配置不写 160）"
 
 # ------------------------------------------------------------
 # 4) Argon 三项固化兜底（PRIVATE.sh 已做，此处幂等复查；仅当
