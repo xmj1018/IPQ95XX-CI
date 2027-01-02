@@ -165,11 +165,12 @@ ARGON_WHITE_TEXT_EOF
   fi
 
   # ── 风扇/RGB 机型隔离：这套 sbe1v1k 大界面只属于 SBE1V1K ──
-  # user-files 两个机型共用，但风扇控制/RGB 状态灯是 SBE1V1K 专属
+  # user-files 多机型共用，但风扇控制/RGB 状态灯是 SBE1V1K 专属
   # （pwm-fan + 三色 PWM LED）。万兆 BE10000 是 emc2305/xiaomi-control，
-  # 绝不能带这套菜单/守护/脚本，否则万兆会出现无用的「风扇控制/RGB 状态灯」。
-  # 在 overlay 之后按 WRT_NAME 删除万兆里的这一整套（构建期删，不依赖开机脚本）。
-  if [ "${WRT_NAME:-}" = "BE10000" ]; then
+  # HomeWRK MX4301 无风扇也无 RGB 状态灯。
+  # 白名单：只有 SBE1V1K 保留，其余机型在 overlay 之后一律删除这一整套
+  # （构建期删，不依赖开机脚本），避免其它机型出现无用的「风扇控制/RGB 状态灯」。
+  if [ "${WRT_NAME:-}" != "SBE1V1K" ]; then
     rm -f \
       ./files/usr/share/luci/menu.d/luci-app-sbe1v1k.json \
       ./files/usr/share/rpcd/acl.d/luci-app-sbe1v1k.json \
@@ -182,7 +183,7 @@ ARGON_WHITE_TEXT_EOF
       ./files/usr/lib/sbe1v1k/init.fanctl ./files/usr/lib/sbe1v1k/init.ledctl \
       ./files/usr/lib/sbe1v1k/config.fan ./files/usr/lib/sbe1v1k/config.led \
       ./files/etc/uci-defaults/99-hwctrl-enable 2>/dev/null || :
-    echo "BE10000: removed SBE1V1K fan/RGB files from ./files (not for this board)"
+    echo "${WRT_NAME:-?}: removed SBE1V1K fan/RGB files from ./files (not for this board)"
   fi
 
   chmod 755 \

@@ -14,7 +14,11 @@
 #     1) OAF 编译修复四件套（GCC14 头文件 / 内核 6.12+ 枚举 / strncpy / -Werror）
 #        —— PRIVATE.sh 只克隆不打补丁，本源码 GCC14 + 内核 6.18 下 OAF 不修必炸
 #     2) MaoFan 猫饭主题 4 包（huladabang 官方源；默认主题由 WRT_THEME=maofan 切换）
+#        + 左上角品牌名预置为 HomeWrk（否则猫饭显示 version.distname=ImmortalWrt）
 #     3) 无线默认国家码 US 硬校验（本源码 mac80211.uc 内置默认即 US）
+#     4) Argon 三项固化幂等复查
+#     5) HomeWRK 机型专属清理：兜底删除 SBE1V1K 风扇/RGB 全套，
+#        并保护编译入口 WRT_WORD 不被公共 user-files 的 12345678 覆盖
 #   用法：MX4301-plugins.sh <immortalwrt源码目录>
 # ============================================================
 set -euo pipefail
@@ -93,7 +97,7 @@ echo "OK: OAF 编译补丁就位（fix1~4）"
 # ------------------------------------------------------------
 # 2) MaoFan 猫饭主题（huladabang 官方源，4 包，最新 main）
 #    默认主题（2027-01-02 用户指定，默认切换由 WRT_THEME=maofan + Settings.sh 完成），
-#    本节只负责把 4 个官方包复制进源码；名牌不在此改。
+#    并把左上角品牌名预置为 HomeWrk（用户 2027-01-02 指定）。
 # ------------------------------------------------------------
 echo "=== MX4301: MaoFan 主题（huladabang 官方）==="
 MF_TMP="./package/_maofan-official"
@@ -109,6 +113,32 @@ grep -q 'PKG_VERSION' "$MF_TMP/packages/luci-theme-maofan/Makefile" \
   && echo "OK: MaoFan 4 包就位（默认主题）" \
   || { echo "ERROR: MaoFan Makefile 异常"; exit 1; }
 rm -rf "$MF_TMP"
+
+# 左上角品牌名：猫饭 header.ut / sysauth.ut 读 uci.get('maofan','main','brand_title')，
+# 为空则回退 version.distname（即 ImmortalWrt）。改包内默认配置 + uci-defaults 兜底
+# （只在值不是 HomeWrk 时才写，避免每次开机写 flash）。
+MF_CFG="package/maofan/maofan-data/root/etc/config/maofan"
+[ -f "$MF_CFG" ] || { echo "ERROR: 找不到 $MF_CFG"; exit 1; }
+grep -q "^config main 'main'" "$MF_CFG" || { echo "ERROR: 猫饭主配置段异常"; exit 1; }
+sed -i "s/option brand_title '[^']*'/option brand_title 'HomeWrk'/" "$MF_CFG"
+grep -q "option brand_title 'HomeWrk'" "$MF_CFG" \
+  || { echo "ERROR: 猫饭品牌名写入失败"; exit 1; }
+mkdir -p ./files/etc/uci-defaults
+cat > ./files/etc/uci-defaults/90-maofan-brand <<'MAOFAN_BRAND_EOF'
+#!/bin/sh
+# HomeWRK: 猫饭主题左上角品牌名（与 WRT_NAME 一致，默认是 ImmortalWrt）
+[ "$(uci -q get maofan.main.brand_title 2>/dev/null)" = "HomeWrk" ] && exit 0
+uci -q get maofan.main >/dev/null 2>&1 || {
+  uci add maofan main >/dev/null 2>&1
+  uci rename maofan.@main[-1]=main >/dev/null 2>&1
+}
+uci set maofan.main.brand_title='HomeWrk'
+uci commit maofan 2>/dev/null || true
+rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null || :
+exit 0
+MAOFAN_BRAND_EOF
+chmod 755 ./files/etc/uci-defaults/90-maofan-brand
+echo "OK: 猫饭左上角品牌名 = HomeWrk（包内默认 + uci-defaults 兜底）"
 
 # ------------------------------------------------------------
 # 3) 无线国家码 US 硬校验：本源码 mac80211.uc 内置默认即 US
@@ -180,4 +210,39 @@ if [ -f "$ARGON_DEFAULT" ]; then
   echo "Argon uci-defaults transparency: $(grep -m1 '^transparency ' "$ARGON_DEFAULT")"
 fi
 echo "OK: Argon 三项固化完成（白字 / #6A89CC / 0.3）"
-echo "=== MX4301: 插件脚本完成（OAF补丁 / MaoFan / 国家码US校验 / Argon复查）==="
+
+# ------------------------------------------------------------
+# 5) HomeWRK 机型专属清理：SBE1V1K 风扇/RGB 兜底删除 + 保护无线密码
+#    PRIVATE.sh 已按 WRT_NAME 白名单清理，这里再兜底一次防止顺序变动。
+#    HomeWRK 无风扇、无 RGB 状态灯；公共 user-files 的 91-ssid-model-prefix
+#    无条件把 router-tool.defaults.key 重置为 12345678，会覆盖编译入口
+#    WRT_WORD(buzhidao625896)，改为仅空值兜底。
+# ------------------------------------------------------------
+echo "=== MX4301: 机型专属清理（无风扇/RGB，保护无线密码）==="
+rm -f \
+  ./files/usr/share/luci/menu.d/luci-app-sbe1v1k.json \
+  ./files/usr/share/rpcd/acl.d/luci-app-sbe1v1k.json \
+  ./files/www/luci-static/resources/view/sbe1v1k/fan.js \
+  ./files/www/luci-static/resources/view/sbe1v1k/led.js \
+  ./files/etc/init.d/fanctl ./files/etc/init.d/ledctl \
+  ./files/etc/config/fan ./files/etc/config/led \
+  ./files/usr/sbin/fanctl ./files/usr/sbin/ledctl \
+  ./files/usr/lib/sbe1v1k/fanctl ./files/usr/lib/sbe1v1k/ledctl \
+  ./files/usr/lib/sbe1v1k/init.fanctl ./files/usr/lib/sbe1v1k/init.ledctl \
+  ./files/usr/lib/sbe1v1k/config.fan ./files/usr/lib/sbe1v1k/config.led \
+  ./files/etc/uci-defaults/99-hwctrl-enable 2>/dev/null || :
+rmdir ./files/usr/lib/sbe1v1k ./files/www/luci-static/resources/view/sbe1v1k 2>/dev/null || :
+if [ -f ./files/etc/uci-defaults/91-ssid-model-prefix ]; then
+  python3 - <<'PYEOF'
+p = './files/etc/uci-defaults/91-ssid-model-prefix'
+t = open(p, encoding='utf-8').read()
+old = "uci set router-tool.defaults.key='12345678'"
+new = "[ -z \"$(uci -q get router-tool.defaults.key 2>/dev/null)\" ] && uci set router-tool.defaults.key='12345678'"
+if old in t:
+    t = t.replace(old, new, 1)
+    open(p, 'w', encoding='utf-8').write(t)
+    print('OK: 91-ssid-model-prefix 不再覆盖编译期无线密码')
+PYEOF
+fi
+echo "OK: HomeWRK 已清除 SBE1V1K 风扇/RGB 全套"
+echo "=== MX4301: 插件脚本完成（OAF补丁 / MaoFan+HomeWrk名牌 / 国家码US校验 / Argon复查 / 清理）==="

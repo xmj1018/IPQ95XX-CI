@@ -71,4 +71,11 @@ jobs:
         CONFIG_ATH11K_NSS_WIFI=y
         CONFIG_PACKAGE_qca-ppe-qos=y
         CONFIG_PACKAGE_luci-app-qca-ppe-qos=y
+        # HomeWRK 无风扇、无 RGB 状态灯：显式关掉框架 PRIVATE.txt（小米万兆遗留）
+        # 打开的 emc2305 / xiaomi-control / pwm-led 驱动，避免装进无关内核模块和菜单
+        CONFIG_PACKAGE_luci-app-xiaomi-control=n
+        CONFIG_PACKAGE_luci-i18n-xiaomi-control-zh-cn=n
+        CONFIG_PACKAGE_kmod-hwmon-emc2305=n
+        CONFIG_PACKAGE_kmod-hwmon-pwmfan=n
+        CONFIG_PACKAGE_kmod-leds-pwm=n
       WRT_TEST: false
