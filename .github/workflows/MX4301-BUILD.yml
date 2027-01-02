@@ -1,0 +1,72 @@
+name: MX4301-BUILD
+
+on:
+  workflow_dispatch:
+    inputs:
+      WRT_TAG:
+        description: '追加到 release tag 尾部（可选，避免撞车）'
+        required: false
+        default: ''
+
+permissions: write-all
+
+jobs:
+  build:
+    name: Linksys HomeWRK (IPQ8174, Wi-Fi on)
+    uses: ./.github/workflows/WRT-CORE.yml
+    with:
+      WRT_CONFIG: IPQ807X-HOMEWRK
+      # 默认主题：猫饭（2027-01-02 用户指定）；argon 改为备选主题（在 WRT_PACKAGE 显式勾选，
+      # MX4301-plugins.sh 仍对其做三项固化：选中白字 / 主色 #6A89CC / 登录面板透明度 0.3）
+      WRT_THEME: maofan
+      # 机型参数：左上角名牌(WRT_NAME) 与无线名前缀(WRT_SSID) 必须一致。
+      # 无线名 = HomeWRK-2.4G / HomeWRK-5.2G / HomeWRK-5.8G（Settings.sh 写 router-tool
+      # defaults.ssid，mac80211.uc 按硬件自动加后缀）。
+      WRT_NAME: HomeWRK
+      WRT_SSID: HomeWRK
+      WRT_WORD: buzhidao625896
+      WRT_IP: 192.168.43.1
+      WRT_PW: 无
+      WRT_REPO: https://github.com/VIKINGYFY/immortalwrt.git
+      WRT_BRANCH: owrt
+      WRT_SOURCE: VIKINGYFY/immortalwrt
+      WRT_TAG: HomeWRK
+      # G7615V1/AV5 同款插件（honk/OAF/猫饭/iStoreOS 全套，全部官方源最新）；diskman/partexp 由 Packages.sh 提供
+      WRT_PLUGIN_SCRIPT: MX4301-plugins.sh
+      # 设备选择后置覆盖：只编 HomeWRK；插件显式开启（缺一即编译失败可见）
+      WRT_PACKAGE: |
+        CONFIG_TARGET_DEVICE_qualcommax_ipq807x_DEVICE_linksys_homewrk=y
+        CONFIG_PACKAGE_honk=y
+        CONFIG_PACKAGE_luci-app-honk=y
+        CONFIG_PACKAGE_kmod-oaf=y
+        CONFIG_PACKAGE_appfilter=y
+        CONFIG_PACKAGE_luci-app-oaf=y
+        CONFIG_PACKAGE_maofan-data=y
+        CONFIG_PACKAGE_maofan-stun=y
+        CONFIG_PACKAGE_luci-app-maofan=y
+        CONFIG_PACKAGE_luci-theme-maofan=y
+        CONFIG_PACKAGE_luci-app-diskman=y
+        # argon 为备选主题（默认已改 maofan，见 WRT_THEME）
+        CONFIG_PACKAGE_luci-theme-argon=y
+        # iStoreOS 全套（官方源，MX4301-plugins.sh 硬校验；xz-utils 是 luci-app-store 依赖）
+        CONFIG_PACKAGE_xz-utils=y
+        CONFIG_PACKAGE_libuci-lua=y
+        CONFIG_PACKAGE_mount-utils=y
+        CONFIG_PACKAGE_luci-app-store=y
+        CONFIG_PACKAGE_luci-app-istorex=y
+        CONFIG_PACKAGE_luci-app-quickstart=y
+        CONFIG_PACKAGE_quickstart=y
+        CONFIG_PACKAGE_taskd=y
+        CONFIG_PACKAGE_luci-lib-taskd=y
+        CONFIG_PACKAGE_luci-lib-xterm=y
+        CONFIG_PACKAGE_luci-i18n-quickstart-zh-cn=y
+        # 硬件加速（降 CPU 占用，均为源码内置，2027-01-02 用户要求）：
+        #  ATH11K_NSS_WIFI = ath11k 无线数据路径走 NSS 硬件核（kmod-nss-wifi-drv/nss-firmware
+        #    已是 ipq807x DEFAULT_PACKAGES 自带，nss-wifi.general.offload 默认 1）；
+        #  qca-ppe-qos + luci-app-qca-ppe-qos = PPE 硬件 QoS（有线 PPE/EDMA 内核
+        #    QCOM_80211AX_PPE/QCOM_EDMA 已在 ipq807x config-default 开启）；
+        #  AES 硬件加解密由 NSS 数据路径承担，无需单独勾选。
+        CONFIG_ATH11K_NSS_WIFI=y
+        CONFIG_PACKAGE_qca-ppe-qos=y
+        CONFIG_PACKAGE_luci-app-qca-ppe-qos=y
+      WRT_TEST: false

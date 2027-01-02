@@ -48,6 +48,11 @@ on:
         required: false
         default: false
         type: boolean
+      WRT_PLUGIN_SCRIPT:
+        description: '机型专属插件脚本名（Scripts/ 下，可选，针对克隆好的源码目录执行）'
+        required: false
+        type: string
+        default: ''
 
 env:
   GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
@@ -64,6 +69,7 @@ env:
   WRT_PACKAGE: ${{inputs.WRT_PACKAGE}}
   WRT_TAG: ${{inputs.WRT_TAG}}
   WRT_TEST: ${{inputs.WRT_TEST}}
+  WRT_PLUGIN_SCRIPT: ${{inputs.WRT_PLUGIN_SCRIPT}}
 
 jobs:
   core:
@@ -188,6 +194,14 @@ jobs:
           $GITHUB_WORKSPACE/Scripts/Packages.sh && \
           $GITHUB_WORKSPACE/Scripts/Handles.sh && \
           $GITHUB_WORKSPACE/.github/scripts/prepare-i2c-tools.sh
+
+          # 机型专属插件脚本（可选）：在 Packages.sh 之后执行（此时框架已把
+          # argon 等主题/插件克隆进 package/），可追加 feeds / 克隆插件包 /
+          # 打编译补丁 / 固化主题设置。失败即中止整次编译。
+          if [ -n "$WRT_PLUGIN_SCRIPT" ]; then
+            echo "=== 运行机型专属插件脚本: $WRT_PLUGIN_SCRIPT ==="
+            bash "$GITHUB_WORKSPACE/Scripts/$WRT_PLUGIN_SCRIPT" "$GITHUB_WORKSPACE/wrt"
+          fi
 
       - name: Custom Settings
         run: |
