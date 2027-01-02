@@ -19,11 +19,11 @@ jobs:
       # 默认主题：猫饭（2027-01-02 用户指定）；argon 改为备选主题（在 WRT_PACKAGE 显式勾选，
       # MX4301-plugins.sh 仍对其做三项固化：选中白字 / 主色 #6A89CC / 登录面板透明度 0.3）
       WRT_THEME: maofan
-      # 机型参数：左上角名牌(WRT_NAME) 与无线名前缀(WRT_SSID) 必须一致。
-      # 无线名 = HomeWRK-2.4G / HomeWRK-5.2G / HomeWRK-5.8G（Settings.sh 写 router-tool
+      # 机型参数：左上角名牌(WRT_NAME/猫饭 brand_title) 与无线名前缀(WRT_SSID) 大小写必须一致。
+      # 无线名 = HomeWrk-2.4G / HomeWrk-5.2G / HomeWrk-5.8G（Settings.sh 写 router-tool
       # defaults.ssid，mac80211.uc 按硬件自动加后缀）。
-      WRT_NAME: HomeWRK
-      WRT_SSID: HomeWRK
+      WRT_NAME: HomeWrk
+      WRT_SSID: HomeWrk
       WRT_WORD: buzhidao625896
       WRT_IP: 192.168.43.1
       WRT_PW: 无

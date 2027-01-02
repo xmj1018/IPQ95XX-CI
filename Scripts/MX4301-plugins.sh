@@ -186,21 +186,33 @@ grep -q "HomeWRK 5GHz max 80MHz" "$MAC_UC" \
 mkdir -p ./files/etc/uci-defaults
 cat > ./files/etc/uci-defaults/92-homewrk-wifi80 <<'WIFI80_EOF'
 #!/bin/sh
-# HomeWRK 4301: IPQ8174/ath11k 5G 不支持 160MHz，强制 5.2G/5.8G 为 80MHz
+# HomeWrk 4301: IPQ8174/ath11k 5G 不支持 160MHz，强制 5.2G/5.8G 为 80MHz
+# 实测：channel=auto 时 maximum_channel_plan 仍返回 HE160，hostapd 触发
+# DFS-CAC 失败导致 5.2G AP-DISABLED；必须把 5.2G 固定到非 DFS 信道 36。
 changed=0
 for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^\(wireless\.[^.]*\)\.band=.*/\1/p'); do
   [ "$(uci -q get "${s}.band")" = "5g" ] || continue
   for opt in htmode auto_htmode; do
     v="$(uci -q get "${s}.${opt}" 2>/dev/null)"
     case "$v" in
-      *160*|*80+80*)
+      *160*|*80+80*|"")
         nv="$(echo "$v" | sed 's/80+80/80/g; s/160/80/g')"
+        [ -n "$nv" ] || nv="HE80"
         uci set "${s}.${opt}=${nv}"
         changed=1
         ;;
     esac
   done
 done
+# 5.2G 固定非 DFS 信道 36（channel=auto 会走 HE160/DFS 起不来），5.8G 固定 149
+if [ -n "$(uci -q get wireless.radio0.band 2>/dev/null)" ] && \
+   [ "$(uci -q get wireless.radio0.band)" = "5g" ]; then
+  [ "$(uci -q get wireless.radio0.channel)" = "36" ] || { uci set wireless.radio0.channel='36'; changed=1; }
+fi
+if [ -n "$(uci -q get wireless.radio2.band 2>/dev/null)" ] && \
+   [ "$(uci -q get wireless.radio2.band)" = "5g" ]; then
+  [ "$(uci -q get wireless.radio2.channel)" = "149" ] || { uci set wireless.radio2.channel='149'; changed=1; }
+fi
 [ "$changed" = "1" ] && uci commit wireless 2>/dev/null || true
 exit 0
 WIFI80_EOF
@@ -298,10 +310,10 @@ rmdir ./files/usr/lib/sbe1v1k ./files/www/luci-static/resources/view/sbe1v1k 2>/
 mkdir -p ./files/etc/config
 cat > ./files/etc/config/router-tool <<'ROUTER_TOOL_EOF'
 config wireless 'defaults'
-	option ssid 'HomeWRK'
+	option ssid 'HomeWrk'
 	option key 'buzhidao625896'
 ROUTER_TOOL_EOF
-echo "OK: /etc/config/router-tool 预置（SSID=HomeWRK / key=buzhidao625896）"
+echo "OK: /etc/config/router-tool 预置（SSID=HomeWrk / key=buzhidao625896）"
 if [ -f ./files/etc/uci-defaults/91-ssid-model-prefix ]; then
   python3 - <<'PYEOF'
 p = './files/etc/uci-defaults/91-ssid-model-prefix'
