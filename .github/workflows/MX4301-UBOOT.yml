@@ -1,0 +1,76 @@
+name: MX4301 HomeWRK U-Boot (uBootKit port)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout CI repo (patch + workflow)
+        uses: actions/checkout@v4
+
+      - name: Clone uBootKit upstream (latest main)
+        run: |
+          git clone --depth 1 https://github.com/chenxin527/uboot-qsdk12.5-build.git ubootkit
+          cd ubootkit
+          git log -1 --format='UPSTREAM_HEAD %H %ad %s' --date=iso
+
+      - name: Apply Linksys HomeWRK port patch
+        run: |
+          set -euxo pipefail
+          cd ubootkit
+          git apply -p1 --verbose ../MX4301-UBOOT/homewrk.patch
+          git status --short | head -20
+
+      - name: Install build dependencies
+        working-directory: ubootkit
+        run: |
+          set -euxo pipefail
+          sudo ./build.sh install_deps
+          ./build.sh check_deps
+
+      - name: Build linksys_homewrk
+        working-directory: ubootkit
+        shell: bash
+        run: |
+          set -o pipefail
+          export GITHUB_WORKSPACE="$PWD"
+          source ./build.sh build linksys_homewrk
+          echo "RELEASE_VERSION=$_RELEASE_VERSION_" >> $GITHUB_ENV
+          echo "RELEASE_DIR=$PWD/bin/$_RELEASE_VERSION_" >> $GITHUB_ENV
+
+      - name: Verify artifact and show info
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ls -l "$RELEASE_DIR"/
+          f="$(ls -1 "$RELEASE_DIR"/uboot-ipq807x-linksys_homewrk-*.bin | head -n 1)"
+          test -s "$f"
+          ls -l "$f"
+          sha256sum "$f"
+          md5sum "$f"
+          python3 - "$f" <<'PY'
+          import sys, struct
+          d = open(sys.argv[1], 'rb').read()
+          print("size:", len(d))
+          print("head:", d[:32].hex())
+          print("magic:", d[:4])
+          PY
+
+      - name: Dump build log tail on failure
+        if: failure()
+        shell: bash
+        run: |
+          for f in ubootkit/bin/*/log-*.txt; do
+            echo "=== $f"; tail -n 120 "$f" || true
+          done
+
+      - name: Upload artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mx4301-homewrk-uboot
+          path: ${{ env.RELEASE_DIR }}/*
+          if-no-files-found: error
