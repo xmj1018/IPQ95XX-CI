@@ -16,8 +16,11 @@
 #     2) MaoFan 猫饭主题 4 包（huladabang 官方源；默认主题由 WRT_THEME=maofan 切换）
 #        + 左上角品牌名预置为 HomeWrk（否则猫饭显示 version.distname=ImmortalWrt）
 #     3) 无线默认国家码 US 硬校验（本源码 mac80211.uc 内置默认即 US）
+#        + 5GHz 频宽上限 80MHz（IPQ8174/ath11k 硬件不支持 160MHz，
+#          否则 5.2G/5.8G 生成 HE160 会搜不到无线）
 #     4) Argon 三项固化幂等复查
 #     5) HomeWRK 机型专属清理：兜底删除 SBE1V1K 风扇/RGB 全套，
+#        预置 router-tool.defaults（SSID=HomeWRK / key=buzhidao625896），
 #        并保护编译入口 WRT_WORD 不被公共 user-files 的 12345678 覆盖
 #   用法：MX4301-plugins.sh <immortalwrt源码目录>
 # ============================================================
@@ -151,6 +154,60 @@ grep -q "uc(configured_country || 'US')" "$MAC_UC" \
 echo "OK: 无线默认国家码 US（源码内置，已硬校验）"
 
 # ------------------------------------------------------------
+# 3b) HomeWRK 4301 5GHz 频宽上限 80MHz（用户 2027-01-02 指定）
+#   IPQ8174/ath11k 硬件不支持 160MHz，5.2G/5.8G 若生成 HE160 会搜不到无线。
+#   mac80211.uc 前段虽把 width 限到 80，但 ap_defaults 分支的
+#   maximum_channel_plan 会返回 HE160 覆盖 htmode（并连带 auto_htmode），
+#   故在 htmode = plan?.htmode ?? htmode 之后强制把 5G 的 160 / 80+80 降为 80。
+# ------------------------------------------------------------
+echo "=== MX4301: 5GHz 频宽上限 80MHz ==="
+python3 - "$MAC_UC" <<'PYEOF'
+import sys
+p = sys.argv[1]
+t = open(p, encoding='utf-8').read()
+marker = '// HomeWRK 5GHz max 80MHz'
+if marker not in t:
+    old = '\t\t\t\t\thtmode = plan?.htmode ?? htmode;\n'
+    assert old in t, 'mac80211.uc 未找到 htmode = plan?.htmode 赋值行，需人工核对'
+    new = old + (
+        '\t\t\t\t\t' + marker + ': IPQ8174/ath11k does not support 160MHz on 5G\n'
+        '\t\t\t\t\tif (band_name == "5G" && (index(htmode, "160") > -1 || index(htmode, "80+80") > -1))\n'
+        '\t\t\t\t\t\thtmode = replace(replace(htmode, "80+80", "80"), "160", "80");\n'
+    )
+    t = t.replace(old, new, 1)
+    open(p, 'w', encoding='utf-8').write(t)
+    print('OK: mac80211.uc 5G 频宽上限 80MHz 补丁已注入')
+else:
+    print('OK: mac80211.uc 5G 频宽补丁已存在')
+PYEOF
+grep -q "HomeWRK 5GHz max 80MHz" "$MAC_UC" \
+  || { echo "ERROR: 5G 频宽补丁失败"; exit 1; }
+# 开机兜底：保留配置升级或无线被重新探测时，把 5g 的 160/80+80 收敛回 80
+mkdir -p ./files/etc/uci-defaults
+cat > ./files/etc/uci-defaults/92-homewrk-wifi80 <<'WIFI80_EOF'
+#!/bin/sh
+# HomeWRK 4301: IPQ8174/ath11k 5G 不支持 160MHz，强制 5.2G/5.8G 为 80MHz
+changed=0
+for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^\(wireless\.[^.]*\)\.band=.*/\1/p'); do
+  [ "$(uci -q get "${s}.band")" = "5g" ] || continue
+  for opt in htmode auto_htmode; do
+    v="$(uci -q get "${s}.${opt}" 2>/dev/null)"
+    case "$v" in
+      *160*|*80+80*)
+        nv="$(echo "$v" | sed 's/80+80/80/g; s/160/80/g')"
+        uci set "${s}.${opt}=${nv}"
+        changed=1
+        ;;
+    esac
+  done
+done
+[ "$changed" = "1" ] && uci commit wireless 2>/dev/null || true
+exit 0
+WIFI80_EOF
+chmod 755 ./files/etc/uci-defaults/92-homewrk-wifi80
+echo "OK: 5G 频宽 80MHz 开机兜底已就位（5.2G/5.8G 均生效）"
+
+# ------------------------------------------------------------
 # 4) Argon 三项固化兜底（PRIVATE.sh 已做，此处幂等复查；仅当
 #    user-files overlay 未执行时才由本节兜底克隆）。三项：
 #    1) 一级菜单选中项白字  2) 主色 #6A89CC  3) 登录面板透明度 0.3
@@ -214,9 +271,12 @@ echo "OK: Argon 三项固化完成（白字 / #6A89CC / 0.3）"
 # ------------------------------------------------------------
 # 5) HomeWRK 机型专属清理：SBE1V1K 风扇/RGB 兜底删除 + 保护无线密码
 #    PRIVATE.sh 已按 WRT_NAME 白名单清理，这里再兜底一次防止顺序变动。
-#    HomeWRK 无风扇、无 RGB 状态灯；公共 user-files 的 91-ssid-model-prefix
-#    无条件把 router-tool.defaults.key 重置为 12345678，会覆盖编译入口
-#    WRT_WORD(buzhidao625896)，改为仅空值兜底。
+#    HomeWRK 无风扇、无 RGB 状态灯；VIKINGYFY owrt 源码里没有
+#    package/emortal/luci-app-router-tool/root/etc/config/router-tool，
+#    Settings.sh 的 sed 实际命中不到，故在此预置 /etc/config/router-tool
+#    的 wireless.defaults（SSID=HomeWRK / key=buzhidao625896）；
+#    公共 user-files 的 91-ssid-model-prefix 无条件把 key 重置为 12345678，
+#    改为仅空值兜底，避免覆盖预置密码。
 # ------------------------------------------------------------
 echo "=== MX4301: 机型专属清理（无风扇/RGB，保护无线密码）==="
 rm -f \
@@ -232,6 +292,16 @@ rm -f \
   ./files/usr/lib/sbe1v1k/config.fan ./files/usr/lib/sbe1v1k/config.led \
   ./files/etc/uci-defaults/99-hwctrl-enable 2>/dev/null || :
 rmdir ./files/usr/lib/sbe1v1k ./files/www/luci-static/resources/view/sbe1v1k 2>/dev/null || :
+# 预置无线出厂参数：mac80211.uc 第 79-86 行要求
+# /etc/config/router-tool 的 wireless.defaults 段含 ssid 与合法 key，
+# 才会用它生成 SSID 前缀与密码（否则回退 hostname + 12345678）。
+mkdir -p ./files/etc/config
+cat > ./files/etc/config/router-tool <<'ROUTER_TOOL_EOF'
+config wireless 'defaults'
+	option ssid 'HomeWRK'
+	option key 'buzhidao625896'
+ROUTER_TOOL_EOF
+echo "OK: /etc/config/router-tool 预置（SSID=HomeWRK / key=buzhidao625896）"
 if [ -f ./files/etc/uci-defaults/91-ssid-model-prefix ]; then
   python3 - <<'PYEOF'
 p = './files/etc/uci-defaults/91-ssid-model-prefix'
