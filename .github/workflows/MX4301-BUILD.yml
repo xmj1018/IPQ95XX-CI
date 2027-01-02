@@ -31,7 +31,9 @@ jobs:
       WRT_BRANCH: owrt
       WRT_SOURCE: VIKINGYFY/immortalwrt
       WRT_TAG: HomeWRK
-      # G7615V1/AV5 同款插件（honk/OAF/猫饭/iStoreOS 全套，全部官方源最新）；diskman/partexp 由 Packages.sh 提供
+      # 插件分工：框架 PRIVATE.sh（Packages.sh 内 source）已提供 honk/OAF 本体/
+      # iStoreOS 全套/Argon 三项固化/user-files overlay；本机型专属脚本
+      # MX4301-plugins.sh 只做 OAF 编译修复(fix1~4) + 猫饭4包 + 国家码US硬校验。
       WRT_PLUGIN_SCRIPT: MX4301-plugins.sh
       # 设备选择后置覆盖：只编 HomeWRK；插件显式开启（缺一即编译失败可见）
       WRT_PACKAGE: |
